@@ -17,7 +17,6 @@ import { useUser } from "../../context/UserContext";
 import { Booking } from "../../types/firebase";
 import { MatchWeatherWidget } from "../weather/MatchWeatherWidget";
 import { SmartDashboardSkeleton } from "../ui/Skeleton";
-import { EmptyState } from "../ui/EmptyState";
 import { SITE_URL } from "../../utils/contact";
 
 interface SmartDashboardProps {
@@ -92,15 +91,25 @@ export const SmartDashboard: React.FC<SmartDashboardProps> = ({
   if (!upcomingBooking) {
     return (
       <div id="home-smart-dashboard" className="scroll-mt-24">
-        <EmptyState
-          icon={Calendar}
-          title="No matches yet"
-          description="Book a pitch to see your next matchday pass and kickoff details here."
-          actionText={onExplorePitches ? "Find a pitch" : undefined}
-          onAction={onExplorePitches}
-          accentColor="lime"
-          className="max-w-none"
-        />
+        <div className="bg-surface-card rounded-[12px] border border-border-subtle px-3.5 py-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-between gap-2.5">
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-xs font-bold text-text-primary truncate">
+              No upcoming match pass
+            </p>
+            <p className="text-[11px] text-text-secondary truncate">
+              Book a pitch to unlock your kickoff pass
+            </p>
+          </div>
+          {onExplorePitches && (
+            <button
+              type="button"
+              onClick={onExplorePitches}
+              className="h-7 px-2.5 rounded-[7px] bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              Find pitch
+            </button>
+          )}
+        </div>
       </div>
     );
   }
@@ -123,64 +132,57 @@ export const SmartDashboard: React.FC<SmartDashboardProps> = ({
 
   return (
     <div id="home-smart-dashboard" className="scroll-mt-24">
-      <div className="bg-surface-card rounded-2xl border border-border-subtle hover:border-border-prominent p-4.5 sm:p-6 shadow-xs transition-all duration-200">
-        {/* Header: Clean Unboxed Title & Live Indicator */}
-        <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-3.5 mb-5">
-          <div className="flex items-center gap-2">
-            <Radio size={15} className="text-primary-lime animate-pulse" />
-            <h3 className="font-display text-sm font-extrabold uppercase tracking-wider text-text-primary">
-              Next Matchday Hub
+      <div className="bg-surface-card rounded-[12px] border border-border-subtle hover:border-border-prominent shadow-[0_1px_2px_rgba(0,0,0,0.04)] overflow-hidden transition-colors">
+        {/* Compact Header */}
+        <div className="px-3.5 py-2 flex items-center justify-between gap-2 border-b border-border-subtle">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Radio size={12} className="text-primary-lime shrink-0" />
+            <h3 className="text-xs font-bold tracking-tight text-text-primary truncate">
+              Next Matchday Pass
             </h3>
           </div>
-
-          <div className="flex items-center gap-2 text-xs text-text-secondary font-medium">
-            <span className="w-2 h-2 rounded-full bg-primary-lime animate-pulse" />
-            <span className="text-[11px] font-semibold text-text-tertiary">Upcoming</span>
-          </div>
+          <span className="tabular-nums text-[10.5px] font-semibold text-text-tertiary shrink-0">
+            #{refCode}
+          </span>
         </div>
 
-        <div className="space-y-4 sm:space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1.5 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2.5 py-0.5 rounded-full bg-primary-lime/10 text-primary-lime border border-primary-lime/25 text-[10px] font-bold uppercase tracking-wider">
-                  Active Reservation
-                </span>
-                <div className="flex items-center gap-1 text-xs text-text-secondary font-medium">
-                  <Calendar size={12} className="text-text-tertiary" />
-                  <span>
-                    {upcomingBooking.date || "Date TBD"} • {timeLabel}
-                  </span>
-                </div>
-              </div>
-
-              <h3 id="heading-next-matchday" className="font-display text-base sm:text-lg font-bold text-text-primary tracking-tight truncate scroll-mt-24">
-                {`Match at ${pitchLabel}`}
+        <div className="px-3.5 py-2.5 space-y-2.5">
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="space-y-0.5 min-w-0">
+              <h3 id="heading-next-matchday" className="text-sm font-bold text-text-primary tracking-tight leading-snug truncate scroll-mt-24">
+                {pitchLabel}
               </h3>
 
-              <p className="text-xs text-text-secondary flex items-center gap-1.5 truncate">
-                <MapPin size={13} className="text-primary-lime shrink-0" />
+              <div className="flex items-center gap-1 text-[11px] text-text-secondary tabular-nums">
+                <Calendar size={11} className="text-text-tertiary shrink-0" />
+                <span className="truncate">
+                  {upcomingBooking.date || "Date TBD"}, {timeLabel}
+                </span>
+              </div>
+
+              <p className="text-[11px] text-text-tertiary flex items-center gap-1 truncate">
+                <MapPin size={11} className="shrink-0" />
                 <span className="truncate">
                   {upcomingBooking.location || pitchLabel}
                 </span>
               </p>
             </div>
 
-            {/* Countdown Clock Display */}
-            <div className="flex items-center gap-2 bg-surface-raised border border-border-subtle px-3.5 py-2.5 rounded-xl shrink-0 self-start sm:self-auto">
-              <div className="text-center min-w-[34px]">
-                <span className="font-mono tabular-nums text-base font-bold text-text-primary block leading-none">{countdown.days}</span>
-                <span className="text-[9px] font-bold text-text-tertiary uppercase mt-1 block">Days</span>
+            {/* Compact Countdown Clock Display */}
+            <div className="flex items-center gap-1 bg-surface-raised border border-border-subtle px-2 py-1 rounded-[7px] shrink-0">
+              <div className="text-center min-w-[20px]">
+                <span className="tabular-nums text-xs font-bold text-text-primary block leading-none">{countdown.days}</span>
+                <span className="text-[8px] font-semibold text-text-tertiary uppercase mt-0.5 block">d</span>
               </div>
-              <span className="text-text-tertiary font-bold text-sm -mt-2">:</span>
-              <div className="text-center min-w-[34px]">
-                <span className="font-mono tabular-nums text-base font-bold text-text-primary block leading-none">{String(countdown.hours).padStart(2, "0")}</span>
-                <span className="text-[9px] font-bold text-text-tertiary uppercase mt-1 block">Hours</span>
+              <span className="text-text-tertiary font-bold text-[10px] -mt-1.5">:</span>
+              <div className="text-center min-w-[20px]">
+                <span className="tabular-nums text-xs font-bold text-text-primary block leading-none">{String(countdown.hours).padStart(2, "0")}</span>
+                <span className="text-[8px] font-semibold text-text-tertiary uppercase mt-0.5 block">h</span>
               </div>
-              <span className="text-text-tertiary font-bold text-sm -mt-2">:</span>
-              <div className="text-center min-w-[34px]">
-                <span className="font-mono tabular-nums text-base font-bold text-text-primary block leading-none">{String(countdown.minutes).padStart(2, "0")}</span>
-                <span className="text-[9px] font-bold text-text-tertiary uppercase mt-1 block">Mins</span>
+              <span className="text-text-tertiary font-bold text-[10px] -mt-1.5">:</span>
+              <div className="text-center min-w-[20px]">
+                <span className="tabular-nums text-xs font-bold text-text-primary block leading-none">{String(countdown.minutes).padStart(2, "0")}</span>
+                <span className="text-[8px] font-semibold text-text-tertiary uppercase mt-0.5 block">m</span>
               </div>
             </div>
           </div>
@@ -195,32 +197,25 @@ export const SmartDashboard: React.FC<SmartDashboardProps> = ({
             />
           )}
 
-          {/* Matchday Action Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-3.5 border-t border-border-subtle">
-            <div className="flex items-center gap-2 text-xs text-text-secondary">
-              <span className="w-1.5 h-1.5 rounded-full bg-primary-lime shrink-0" />
-              <span>Ref: <strong className="text-text-primary font-semibold">#{refCode}</strong></span>
-            </div>
+          {/* Compact Matchday Action Bar */}
+          <div className="flex items-center gap-1.5 pt-2 border-t border-border-subtle">
+            <button
+              type="button"
+              onClick={() => setShowMatchPassModal(true)}
+              className="flex-1 h-7 px-2.5 rounded-[7px] bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-[11px] font-bold transition-colors flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              <QrCode size={12} />
+              <span>Digital Pass</span>
+            </button>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowMatchPassModal(true)}
-                className="px-4 py-2 rounded-xl bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-xs font-bold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer active:scale-95"
-              >
-                <QrCode size={14} />
-                <span>Digital Pass</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleCopyMatchInvite}
-                className="px-4 py-2 rounded-xl bg-surface-raised hover:bg-border-subtle border border-border-subtle text-xs font-semibold text-text-primary transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-              >
-                {copiedLink ? <Check size={14} className="text-primary-lime" /> : <Share2 size={14} />}
-                <span>{copiedLink ? "Link Copied" : "Share Invite"}</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleCopyMatchInvite}
+              className="flex-1 h-7 px-2.5 rounded-[7px] bg-surface-raised hover:bg-border-subtle border border-border-subtle text-[11px] font-semibold text-text-primary transition-colors flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              {copiedLink ? <Check size={12} className="text-primary-lime" /> : <Share2 size={12} />}
+              <span>{copiedLink ? "Copied" : "Share"}</span>
+            </button>
           </div>
         </div>
       </div>

@@ -28,19 +28,20 @@ import { useUser } from "../context/UserContext";
 import { useInteractiveWalkthrough } from "../context/InteractiveWalkthroughContext";
 import { useNavigate, Navigate } from "react-router-dom";
 import { pitchService } from "../services/pitchService";
-import { bookingService } from "../services/bookingService";
-import { Pitch, Booking } from "../types/firebase";
-import { PitchStatus, BookingStatus } from "../types";
+import { Pitch } from "../types/firebase";
+import { PitchStatus } from "../types";
 import { NoPitchesCard } from "../components/home/NoPitchesCard";
 import { Skeleton, PitchCardSkeleton } from "../components/ui/Skeleton";
 import { SmartDashboard } from "../components/dashboard/SmartDashboard";
 import { MatchdayDateStrip } from "../components/home/MatchdayDateStrip";
+import { UserStatusCard } from "../components/home/UserStatusCard";
 import { FootballPitchCard } from "../components/home/FootballPitchCard";
 import { MatchdayBanner } from "../components/home/MatchdayBanner";
 import { TournamentBanner } from "../components/home/TournamentBanner";
 import { QuickBookingModal } from "../components/home/QuickBookingModal";
 import { ActivityFeed } from "../components/home/ActivityFeed";
 import { FirstMatchChecklist } from "../components/onboarding/FirstMatchChecklist";
+import { useUserBookingStatus } from "../hooks/useUserBookingStatus";
 import { calculateHaversineDistanceKm, getPitchCoordinates, formatDistanceKm } from "../utils/distance";
 import { FEATURES } from "../config/features";
 
@@ -93,8 +94,11 @@ export const Home: React.FC = () => {
   // State for data
   const [realPitches, setRealPitches] = useState<Pitch[]>([]);
   const [loadingPitches, setLoadingPitches] = useState(true);
-  const [userUpcomingBooking, setUserUpcomingBooking] = useState<Booking | null>(null);
-  const [loadingBooking, setLoadingBooking] = useState(true);
+  const {
+    nextUpcomingBooking: userUpcomingBooking,
+    loading: loadingBooking,
+    refresh: refreshUserBookingStatus,
+  } = useUserBookingStatus();
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState("");
@@ -187,58 +191,9 @@ export const Home: React.FC = () => {
     }
   };
 
-  // Fetch User's Upcoming Booking
-  const fetchUserUpcomingBooking = async () => {
-    if (!user) {
-      setLoadingBooking(false);
-      return;
-    }
-    setLoadingBooking(true);
-    try {
-      const bookings = await bookingService.listByUser(user.uid);
-      const nowMs = Date.now();
-      const liveStatuses = new Set<string>([
-        BookingStatus.CONFIRMED,
-        BookingStatus.DEPOSIT_PAID,
-        BookingStatus.TENTATIVE,
-        BookingStatus.PAYMENT_SUBMITTED,
-        BookingStatus.PENDING_PAYMENT,
-        BookingStatus.PENDING,
-      ]);
-
-      const getKickoffMs = (b: Booking): number => {
-        if (!b.date) return NaN;
-        const normalized =
-          Array.isArray(b.slots) && b.slots.length > 0
-            ? b
-            : { ...b, time: b.time || b.timeSlot || "23:59" };
-        return bookingService.getBookingKickoffMs(normalized);
-      };
-
-      const upcoming = bookings
-        .filter((b) => {
-          const status = String(b.status || "").toUpperCase();
-          if (!liveStatuses.has(status)) return false;
-          if (status === BookingStatus.TENTATIVE && bookingService.isHoldExpired(b)) return false;
-          if (bookingService.isPaymentCutoffPassed(b)) return false;
-          const kickoffMs = getKickoffMs(b);
-          return Number.isFinite(kickoffMs) && kickoffMs > nowMs;
-        })
-        .sort((a, b) => getKickoffMs(a) - getKickoffMs(b));
-
-      setUserUpcomingBooking(upcoming[0] || null);
-    } catch (err) {
-      console.warn("Could not fetch user booking", err);
-    } finally {
-      setLoadingBooking(false);
-    }
-  };
-
   useEffect(() => {
-    
     if (!loading) {
       fetchPitches();
-      fetchUserUpcomingBooking();
     }
   }, [loading, user]);
 
@@ -517,7 +472,7 @@ export const Home: React.FC = () => {
     setIsPulling(false);
     if (pullY >= 45 && !refreshing) {
       setRefreshing(true);
-      await Promise.all([fetchPitches(), fetchUserUpcomingBooking()]);
+      await Promise.all([fetchPitches(), refreshUserBookingStatus()]);
       setJustUpdated(true);
       setTimeout(() => setJustUpdated(false), 1500);
       setRefreshing(false);
@@ -576,12 +531,12 @@ export const Home: React.FC = () => {
           </div>
         </div>
 
-        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-6 sm:space-y-8">
+        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4 space-y-4 sm:space-y-5">
           {/* 1. MATCHDAY HERO HEADER & DATE SELECTOR */}
-          <div id="matchday-hero-header" className="space-y-4 scroll-mt-24">
-            <div className="space-y-1.5 min-w-0">
+          <div id="matchday-hero-header" className="space-y-2.5 scroll-mt-24">
+            <div className="min-w-0">
               {/* Hero Title - Refined High-Appeal Greeting */}
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight font-display text-text-primary scroll-mt-24">
+              <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight font-display text-text-primary scroll-mt-24">
                 <span className="font-semibold text-text-secondary">{greeting}, </span>
                 <span className="text-primary-lime font-black">{firstName}</span>
               </h1>
@@ -594,12 +549,22 @@ export const Home: React.FC = () => {
             />
           </div>
 
-          <FirstMatchChecklist />
+          {/* 2. DUAL-COLUMN MATCHDAY DASHBOARD GRID */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
+            {/* PRIMARY COLUMN: STATUS CARD & AVAILABLE PITCHES (8 cols on desktop) */}
+            <div className="lg:col-span-8 space-y-4 min-w-0">
+              <FirstMatchChecklist />
 
-          {/* 3. DUAL-COLUMN MATCHDAY DASHBOARD GRID */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-            {/* PRIMARY COLUMN: DISCOVERY & BOOKING (8 cols on desktop) */}
-            <div className="lg:col-span-8 space-y-6 sm:space-y-7 min-w-0">
+              {/* USER STATUS CARD (UPCOMING BOOKINGS, CANCELLATION & REFUND STATUS) */}
+              <UserStatusCard
+                selectedDate={selectedDate}
+                availablePitchesCount={filteredPitches.length}
+                loadingPitches={loadingPitches}
+                isPreciseLocation={isPreciseLocation}
+                onRequestLocation={requestLocation}
+                onExplorePitches={() => smoothScrollToSection("pitches-booking-section", 16)}
+              />
+
               {/* Available Pitches & Direct Slot Booking (CORE PURPOSE) */}
               <section
                 id="pitches-booking-section"

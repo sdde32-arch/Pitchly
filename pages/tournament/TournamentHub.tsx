@@ -26,6 +26,7 @@ import {
   Zap,
   KeyRound,
   RefreshCw,
+  Loader2,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { motion, AnimatePresence } from "motion/react";
@@ -443,6 +444,7 @@ export const TournamentHub: React.FC = () => {
 
   const [organizerModalOpen, setOrganizerModalOpen] = useState<boolean>(false);
   const [organizerAccessError, setOrganizerAccessError] = useState<string>("");
+  const [isOrganizerSigningIn, setIsOrganizerSigningIn] = useState<boolean>(false);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("fixtures");
   const [fixtures, setFixtures] = useState<TournamentFixture[]>([]);
@@ -1781,18 +1783,34 @@ export const TournamentHub: React.FC = () => {
 
               <button
                 type="button"
+                disabled={isOrganizerSigningIn}
                 onClick={async () => {
+                  if (isOrganizerSigningIn) return;
+                  setIsOrganizerSigningIn(true);
+                  setOrganizerAccessError("");
                   try {
-                    await signInWithGoogle();
+                    const result = await signInWithGoogle();
+                    if (result.outcome === "cancelled" || !result.user) {
+                      return;
+                    }
                     setOrganizerModalOpen(false);
                     navigate("/admin/tournaments");
                   } catch (err: any) {
-                    setOrganizerAccessError(err?.message || "Google sign-in failed");
+                    setOrganizerAccessError(err?.userMessage || err?.message || "Google sign-in failed");
+                  } finally {
+                    setIsOrganizerSigningIn(false);
                   }
                 }}
-                className="w-full py-2.5 rounded-xl bg-primary-lime hover:bg-[#96E600] text-black font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-xs"
+                className="w-full py-2.5 rounded-xl bg-primary-lime hover:bg-[#96E600] text-black font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-xs disabled:opacity-50"
               >
-                <span>Sign In with Authorized Google Account</span>
+                {isOrganizerSigningIn ? (
+                  <>
+                    <Loader2 size={14} className="animate-spin" />
+                    <span>Signing In...</span>
+                  </>
+                ) : (
+                  <span>Sign In with Authorized Google Account</span>
+                )}
               </button>
             </div>
           </div>

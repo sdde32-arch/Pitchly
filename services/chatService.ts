@@ -49,15 +49,18 @@ export const chatService = {
   ): Promise<string> {
     const conversationsRef = collection(db, 'conversations');
     const q1 = query(
-      conversationsRef, 
-      where('participants', 'array-contains', userId1),
-      where('type', '==', 'DIRECT')
+      conversationsRef,
+      where('participants', 'array-contains', userId1)
     );
-    
+
     const snapshot = await getDocs(q1);
-    const existing = snapshot.docs.find(doc => {
-      const data = doc.data();
-      return data.participants && data.participants.includes(userId2);
+    const existing = snapshot.docs.find(d => {
+      const data = d.data();
+      return (
+        data.type === 'DIRECT' &&
+        Array.isArray(data.participants) &&
+        data.participants.includes(userId2)
+      );
     });
 
     if (existing) {
@@ -209,17 +212,34 @@ export const chatService = {
   ) {
     const q = query(
       collection(db, 'conversations'),
-      where('participants', 'array-contains', userId),
-      orderBy('updatedAt', 'desc')
+      where('participants', 'array-contains', userId)
     );
+
+    const getSortMs = (conv: Conversation): number => {
+      const raw = (conv.updatedAt || conv.lastMessageAt || conv.createdAt) as unknown;
+      if (!raw) return 0;
+      if (
+        typeof raw === 'object' &&
+        raw !== null &&
+        'toMillis' in raw &&
+        typeof (raw as { toMillis: () => number }).toMillis === 'function'
+      ) {
+        return (raw as { toMillis: () => number }).toMillis();
+      }
+      const parsed = Date.parse(String(raw));
+      return Number.isNaN(parsed) ? 0 : parsed;
+    };
 
     return onSnapshot(
       q,
       (snapshot) => {
-        const convs = snapshot.docs.map(doc => doc.data() as Conversation);
+        const convs = snapshot.docs
+          .map((d) => ({ id: d.id, ...d.data() } as Conversation))
+          .sort((a, b) => getSortMs(b) - getSortMs(a));
         callback(convs);
       },
       (error) => {
+        console.error('Firestore subscribeToUserConversations error:', error);
         if (onError) onError(error);
       }
     );
@@ -239,10 +259,11 @@ export const chatService = {
     return onSnapshot(
       q,
       (snapshot) => {
-        const msgs = snapshot.docs.map(doc => doc.data() as Message);
+        const msgs = snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as Message));
         callback(msgs);
       },
       (error) => {
+        console.error('Firestore subscribeToMessages error:', error);
         if (onError) onError(error);
       }
     );

@@ -47,6 +47,7 @@ import { collection, doc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { LocationPicker } from '../../components/LocationPicker';
 import { Toggle } from '../../components/ui/Toggle';
+import { EmailVerificationBanner } from '../../components/EmailVerificationBanner';
 
 // Preset High Quality Turf Gallery Images for instant selection & testing
 
@@ -88,7 +89,7 @@ export const CRITICAL_FIELDS = [
 ] as const;
 
 export const AddPitch: React.FC = () => {
-  const { user } = useUser();
+  const { user, emailVerified } = useUser();
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const isEditMode = !!id;
@@ -557,6 +558,10 @@ export const AddPitch: React.FC = () => {
     e.preventDefault();
     if (!user) {
       setError('You must be logged in as an owner to submit a pitch.');
+      return;
+    }
+    if (!emailVerified) {
+      setError('Please verify your email address before submitting your pitch.');
       return;
     }
 
@@ -1977,6 +1982,11 @@ export const AddPitch: React.FC = () => {
               </div>
             )}
 
+            {/* Email verification gate before final submission */}
+            {user && !emailVerified && (
+              <EmailVerificationBanner variant="blocking" />
+            )}
+
             {/* Bottom Action Submit Button */}
             <div className="pt-4 border-t border-border-subtle flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="text-xs text-text-secondary">
@@ -1985,7 +1995,7 @@ export const AddPitch: React.FC = () => {
 
               <button
                 type="submit"
-                disabled={isSubmitting || isAnyPhotoUploading}
+                disabled={isSubmitting || isAnyPhotoUploading || !emailVerified}
                 className="w-full sm:w-auto px-8 py-3.5 bg-primary-lime hover:bg-[#96E600] text-accent-text font-black text-xs uppercase tracking-widest rounded-xl shadow-lg shadow-primary-lime/20 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isAnyPhotoUploading ? (

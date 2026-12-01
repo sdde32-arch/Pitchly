@@ -25,7 +25,7 @@ import { db } from "../lib/firebase";
 import { Moon, Sun } from "lucide-react";
 import { PWAInstallButton } from "../components/PWAInstallButton";
 import { offlineCacheService } from "../services/offlineCacheService";
-import { Database, RefreshCw, Wifi, Building2 } from "lucide-react";
+import { Database, RefreshCw, Wifi, Building2, Loader2 } from "lucide-react";
 import { FEATURES } from "../config/features";
 
 
@@ -91,6 +91,7 @@ export const Settings: React.FC = () => {
   });
   const [offlineStats, setOfflineStats] = useState(() => offlineCacheService.getSummary(user?.uid));
   const [cacheRefreshing, setCacheRefreshing] = useState(false);
+  const [isSwitchingRole, setIsSwitchingRole] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
 
   const showToast = (message: string, type: "success" | "error" | "info" = "info") => {
@@ -337,15 +338,38 @@ export const Settings: React.FC = () => {
                   description={`Currently viewing as ${userProfile?.role === "PLAYER" ? "Player" : "Owner"}`}
                   action={
                     <button
-                      onClick={() => {
-                        switchRole();
-                        navigate(
-                          userProfile?.role === "PLAYER" ? "/owner" : "/home",
-                        );
+                      type="button"
+                      disabled={isSwitchingRole}
+                      onClick={async () => {
+                        if (isSwitchingRole) return;
+                        const targetRoute =
+                          userProfile?.role === "PLAYER" ? "/owner" : "/home";
+                        setIsSwitchingRole(true);
+                        try {
+                          await switchRole();
+                          navigate(targetRoute);
+                        } catch (err: any) {
+                          showToast(
+                            err?.message ||
+                              "Failed to switch role. Please try again.",
+                            "error",
+                          );
+                        } finally {
+                          setIsSwitchingRole(false);
+                        }
                       }}
-                      className="px-4 py-2 bg-primary-lime/10 text-primary-lime rounded-full text-[12px] font-bold hover:bg-primary-lime/20 transition-colors border border-primary-lime/20 cursor-pointer"
+                      className="px-4 py-2 bg-primary-lime/10 text-primary-lime rounded-full text-[12px] font-bold hover:bg-primary-lime/20 transition-colors border border-primary-lime/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
                     >
-                      To {userProfile?.role === "PLAYER" ? "Owner" : "Player"}
+                      {isSwitchingRole ? (
+                        <>
+                          <Loader2 size={13} className="animate-spin" />
+                          <span>Switching...</span>
+                        </>
+                      ) : (
+                        <span>
+                          To {userProfile?.role === "PLAYER" ? "Owner" : "Player"}
+                        </span>
+                      )}
                     </button>
                   }
                 />

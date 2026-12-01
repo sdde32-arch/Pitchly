@@ -1,23 +1,89 @@
 import React, { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useUser } from "../context/UserContext";
-import { Loader2, KeyRound, ArrowLeft } from "lucide-react";
+import { Loader2, KeyRound, ArrowLeft, RefreshCw, WifiOff, LogOut } from "lucide-react";
 import { FEATURES } from "../config/features";
 
-export const RequireAuth: React.FC<{ children: React.ReactNode; blockAdmin?: boolean }> = ({
-  children,
-  blockAdmin = false,
-}) => {
-  const { user, isAdmin, loading } = useUser();
-  const location = useLocation();
-  if (loading) {
+const GuardLoadingState: React.FC = () => {
+  const { profileSlow, profileError, retryProfileLoad, signOut } = useUser();
+  const navigate = useNavigate();
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  if (!profileSlow && !profileError) {
     return (
       <div className="flex h-screen items-center justify-center bg-app-base">
         <Loader2 className="animate-spin text-primary-lime" size={32} />
       </div>
     );
   }
-  if (!user) {
+
+  const handleSignOut = async () => {
+    if (isSigningOut) return;
+    setIsSigningOut(true);
+    try {
+      await signOut();
+      navigate("/auth", { replace: true });
+    } finally {
+      setIsSigningOut(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-app-base p-4">
+      <div className="max-w-sm w-full bg-surface-card border border-border-subtle rounded-2xl p-6 text-center space-y-4 shadow-lg">
+        <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-500 mx-auto flex items-center justify-center">
+          <WifiOff size={22} />
+        </div>
+        <div className="space-y-1.5">
+          <h2 className="text-base font-black text-text-primary">
+            Connection is slow
+          </h2>
+          <p className="text-xs text-text-secondary leading-relaxed">
+            {profileError ||
+              "We're still loading your account profile. Check your internet connection and try again."}
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={retryProfileLoad}
+            disabled={isSigningOut}
+            className="h-11 rounded-xl bg-primary-lime hover:bg-[#96E600] text-black font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs disabled:opacity-50"
+          >
+            <RefreshCw size={14} />
+            <span>Retry</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            disabled={isSigningOut}
+            className="h-11 rounded-xl bg-surface-raised hover:bg-border-subtle border border-border-subtle text-text-primary font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+          >
+            {isSigningOut ? (
+              <Loader2 size={14} className="animate-spin" />
+            ) : (
+              <LogOut size={14} />
+            )}
+            <span>{isSigningOut ? "Signing out..." : "Sign out"}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const RequireAuth: React.FC<{ children: React.ReactNode; blockAdmin?: boolean }> = ({
+  children,
+  blockAdmin = false,
+}) => {
+  const { user, userProfile, isAdmin, loading, needsRoleChoice } = useUser();
+  const location = useLocation();
+  const isResolvingProfile = loading || (Boolean(user) && !userProfile && !needsRoleChoice);
+
+  if (isResolvingProfile) {
+    return <GuardLoadingState />;
+  }
+  if (!user || needsRoleChoice) {
     return <Navigate to="/auth" state={{ from: location }} replace />;
   }
   if (isAdmin) {
@@ -29,16 +95,14 @@ export const RequireAuth: React.FC<{ children: React.ReactNode; blockAdmin?: boo
 export const RequireAdmin: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const { isAdmin, loading, signInWithGoogle } = useUser();
+  const { user, userProfile, isAdmin, loading, needsRoleChoice, signInWithGoogle } = useUser();
   const navigate = useNavigate();
   const [errorMsg, setErrorMsg] = useState("");
+  const [isSigningIn, setIsSigningIn] = useState(false);
+  const isResolvingProfile = loading || (Boolean(user) && !userProfile && !needsRoleChoice);
 
-  if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-app-base">
-        <Loader2 className="animate-spin text-primary-lime" size={32} />
-      </div>
-    );
+  if (isResolvingProfile) {
+    return <GuardLoadingState />;
   }
 
   // Strict Platform Admin check only
@@ -47,10 +111,18 @@ export const RequireAdmin: React.FC<{ children: React.ReactNode }> = ({
   }
 
   const handleGoogleSignIn = async () => {
+    if (isSigningIn) return;
+    setIsSigningIn(true);
+    setErrorMsg("");
     try {
-      await signInWithGoogle();
+      const result = await signInWithGoogle();
+      if (result.outcome === "cancelled" || !result.user) {
+        return;
+      }
     } catch (err: any) {
-      setErrorMsg(err?.message || "Sign in failed");
+      setErrorMsg(err?.userMessage || err?.message || "Sign in failed");
+    } finally {
+      setIsSigningIn(false);
     }
   };
 
@@ -78,10 +150,18 @@ export const RequireAdmin: React.FC<{ children: React.ReactNode }> = ({
 
         <button
           onClick={handleGoogleSignIn}
+          disabled={isSigningIn}
           type="button"
-          className="w-full h-11 rounded-xl bg-primary-lime hover:bg-[#96E600] text-black font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs"
+          className="w-full h-11 rounded-xl bg-primary-lime hover:bg-[#96E600] text-black font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs disabled:opacity-50"
         >
-          <span>Sign In with Authorized Google Account</span>
+          {isSigningIn ? (
+            <>
+              <Loader2 size={15} className="animate-spin" />
+              <span>Signing In...</span>
+            </>
+          ) : (
+            <span>Sign In with Authorized Google Account</span>
+          )}
         </button>
 
         <div className="pt-2">
@@ -101,16 +181,14 @@ export const RequireAdmin: React.FC<{ children: React.ReactNode }> = ({
 export const RequireOrganizer: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const { isAdmin, isOwner, userProfile, loading, signInWithGoogle } = useUser();
+  const { user, isAdmin, isOwner, userProfile, loading, needsRoleChoice, signInWithGoogle } = useUser();
   const navigate = useNavigate();
   const [errorMsg, setErrorMsg] = useState("");
+  const [isSigningIn, setIsSigningIn] = useState(false);
+  const isResolvingProfile = loading || (Boolean(user) && !userProfile && !needsRoleChoice);
 
-  if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-app-base">
-        <Loader2 className="animate-spin text-primary-lime" size={32} />
-      </div>
-    );
+  if (isResolvingProfile) {
+    return <GuardLoadingState />;
   }
 
   const isOrganizer = Boolean(
@@ -130,10 +208,18 @@ export const RequireOrganizer: React.FC<{ children: React.ReactNode }> = ({
   }
 
   const handleGoogleSignIn = async () => {
+    if (isSigningIn) return;
+    setIsSigningIn(true);
+    setErrorMsg("");
     try {
-      await signInWithGoogle();
+      const result = await signInWithGoogle();
+      if (result.outcome === "cancelled" || !result.user) {
+        return;
+      }
     } catch (err: any) {
-      setErrorMsg(err?.message || "Sign in failed");
+      setErrorMsg(err?.userMessage || err?.message || "Sign in failed");
+    } finally {
+      setIsSigningIn(false);
     }
   };
 
@@ -163,10 +249,18 @@ export const RequireOrganizer: React.FC<{ children: React.ReactNode }> = ({
 
         <button
           onClick={handleGoogleSignIn}
+          disabled={isSigningIn}
           type="button"
-          className="w-full h-11 rounded-xl bg-primary-lime hover:bg-[#96E600] text-black font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs"
+          className="w-full h-11 rounded-xl bg-primary-lime hover:bg-[#96E600] text-black font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs disabled:opacity-50"
         >
-          <span>Sign In with Authorized Google Account</span>
+          {isSigningIn ? (
+            <>
+              <Loader2 size={15} className="animate-spin" />
+              <span>Signing In...</span>
+            </>
+          ) : (
+            <span>Sign In with Authorized Google Account</span>
+          )}
         </button>
 
         <div className="pt-2">
@@ -186,14 +280,15 @@ export const RequireOrganizer: React.FC<{ children: React.ReactNode }> = ({
 export const RequireOwner: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const { isOwner, loading } = useUser();
+  const { user, userProfile, isOwner, loading, needsRoleChoice } = useUser();
   const location = useLocation();
-  if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-app-base">
-        <Loader2 className="animate-spin text-primary-lime" size={32} />
-      </div>
-    );
+  const isResolvingProfile = loading || (Boolean(user) && !userProfile && !needsRoleChoice);
+
+  if (isResolvingProfile) {
+    return <GuardLoadingState />;
+  }
+  if (needsRoleChoice) {
+    return <Navigate to="/auth" state={{ from: location }} replace />;
   }
   if (!isOwner) {
     return <Navigate to="/" state={{ from: location }} replace />;

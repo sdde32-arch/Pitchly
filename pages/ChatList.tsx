@@ -18,7 +18,8 @@ import {
 
 export const ChatList: React.FC = () => {
   const navigate = useNavigate();
-  const { userProfile, loading: authLoading } = useUser();
+  const { user, userProfile, loading: authLoading } = useUser();
+  const currentUid = user?.uid || userProfile?.id;
   const { unreadConvIds } = useChatUnread();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -30,9 +31,9 @@ export const ChatList: React.FC = () => {
   useEffect(() => {
     if (authLoading) return;
 
-    if (!userProfile?.id) {
+    if (!currentUid) {
       setConversations([]);
-      setLoadError(true);
+      setLoadError(false);
       setLoading(false);
       return;
     }
@@ -41,7 +42,7 @@ export const ChatList: React.FC = () => {
     setLoadError(false);
 
     const unsubscribe = chatService.subscribeToUserConversations(
-      userProfile.id,
+      currentUid,
       (convs) => {
         setConversations(convs);
         setLoadError(false);
@@ -53,13 +54,13 @@ export const ChatList: React.FC = () => {
       }
     );
     return () => unsubscribe();
-  }, [userProfile?.id, authLoading, retryCount]);
+  }, [currentUid, authLoading, retryCount]);
 
   const filteredConvs = conversations.filter((c) => {
     if (!FEATURES.squads && c.type === 'TEAM') return false;
     const q = searchQuery.trim().toLowerCase();
     if (!q) return true;
-    const title = getChatTitle(c, userProfile?.id, 'player').toLowerCase();
+    const title = getChatTitle(c, currentUid, 'player').toLowerCase();
     const pitchName = (c.turfName || '').toLowerCase();
     const lastMessage = (c.lastMessage || '').toLowerCase();
     return title.includes(q) || pitchName.includes(q) || lastMessage.includes(q);
@@ -121,8 +122,8 @@ export const ChatList: React.FC = () => {
           ) : (
             <div className="flex flex-col gap-3">
               {filteredConvs.map((conv) => {
-                const other = getOtherParticipant(conv, userProfile?.id, 'player');
-                const title = getChatTitle(conv, userProfile?.id, 'player');
+                const other = getOtherParticipant(conv, currentUid, 'player');
+                const title = getChatTitle(conv, currentUid, 'player');
                 const subtitle = getChatSubtitle(conv);
                 const timestamp = formatConversationTime(conv.lastMessageAt);
                 const showAvatarImg =

@@ -9,12 +9,14 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { Logo } from "../components/Logo";
+import { PlayerAvatar } from "../components/PlayerAvatars";
 import { useNavigate } from "react-router-dom";
 
 export const WelcomeBack: React.FC = () => {
   const navigate = useNavigate();
   const { user, isAdmin, isOwner, loading } = useUser();
   const [lastUser, setLastUser] = useState<UserProfileData | null>(null);
+  const [avatarError, setAvatarError] = useState(false);
 
   // If already logged in, skip welcome-back and go directly to home
   useEffect(() => {
@@ -45,6 +47,10 @@ export const WelcomeBack: React.FC = () => {
     navigate("/onboarding", { replace: true });
   }, [navigate]);
 
+  useEffect(() => {
+    setAvatarError(false);
+  }, [lastUser?.avatar]);
+
   if (!lastUser) {
     return (
       <div className="flex flex-col h-screen w-full items-center justify-center bg-app-base gap-4">
@@ -74,6 +80,15 @@ export const WelcomeBack: React.FC = () => {
       navigate("/auth", { state: { email: lastUser.email } });
     }
   };
+  const initials =
+    (lastUser.name || lastUser.email || "P")
+      .split(" ")
+      .map((part) => part[0])
+      .filter(Boolean)
+      .slice(0, 2)
+      .join("")
+      .toUpperCase() || "P";
+
   return (
     <div
       className="fixed inset-0 h-full w-full bg-slate-100 dark:bg-[#0e0f12] overflow-y-auto overflow-x-hidden p-4 sm:p-8 animate-fadeIn font-body relative"
@@ -88,12 +103,21 @@ export const WelcomeBack: React.FC = () => {
           />
         </div>
         <div className="mb-10">
-          <div className="h-24 w-24 rounded-full overflow-hidden mx-auto mb-6 border-4 border-slate-50 dark:border-[#1c1e26] shadow-sm">
-            <img
-              src={lastUser.avatar}
-              className="w-full h-full object-cover"
-              alt={lastUser.name}
-            />
+          <div className="h-24 w-24 rounded-full overflow-hidden mx-auto mb-6 border-4 border-slate-50 dark:border-[#1c1e26] shadow-sm bg-surface-raised flex items-center justify-center">
+            {lastUser.avatar && !avatarError ? (
+              <img
+                src={lastUser.avatar}
+                className="w-full h-full object-cover"
+                alt={lastUser.name}
+                onError={() => setAvatarError(true)}
+              />
+            ) : lastUser.avatarId ? (
+              <PlayerAvatar id={lastUser.avatarId} className="w-full h-full" />
+            ) : (
+              <span className="text-2xl font-black text-primary-lime uppercase tracking-wider select-none">
+                {initials}
+              </span>
+            )}
           </div>
           <p className="text-slate-500 dark:text-zinc-400 font-medium uppercase tracking-[0.1em] text-xs mb-1.5">
             Welcome Back

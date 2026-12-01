@@ -150,7 +150,9 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAll(['role']) || request.resource.data.role in ['PLAYER', 'OWNER'])
         && (!request.resource.data.keys().hasAll(['roles']) || 
             (request.resource.data.roles.hasOnly(['PLAYER', 'OWNER']) && !request.resource.data.roles.hasAny(['ADMIN', 'admin', 'super_admin'])))
-        && !request.resource.data.keys().hasAny(['isAdmin', 'isSuperAdmin', 'permissions']);
+        && !request.resource.data.keys().hasAny(['isAdmin', 'isSuperAdmin', 'permissions'])
+        && (isAdmin() || !request.resource.data.keys().hasAny(['isVerified']) || request.resource.data.isVerified == false)
+        && (isAdmin() || !request.resource.data.keys().hasAny(['status']) || request.resource.data.status == 'active');
       
       // On update: Doc owner may update their own profile; can never elevate to admin;
       // may change roles only to a list containing "PLAYER" and whose elements are only "PLAYER" or "OWNER";
@@ -158,8 +160,8 @@ service cloud.firestore {
       // supports legacy docs without id or role fields; isAdmin() keeps full update.
       allow update: if (
         isOwner(userId) &&
-        // Cannot change administrative privilege flags
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'isSuperAdmin', 'permissions']) &&
+        // Cannot change administrative privilege flags or admin-managed verification/status flags
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'isSuperAdmin', 'permissions', 'isVerified', 'status']) &&
         // Check id only if it exists on legacy doc
         (!resource.data.keys().hasAll(['id']) || request.resource.data.id == resource.data.id) &&
         // Roles array may only be changed to a list that contains "PLAYER" and whose elements are only "PLAYER" or "OWNER"

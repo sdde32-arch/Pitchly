@@ -31,9 +31,10 @@ export const OwnerProfile: React.FC = () => {
   const [avatarError, setAvatarError] = useState(false);
   const [formData, setFormData] = useState({
     name: userProfile?.name || "",
-    email: userProfile?.email || "",
     phone: userProfile?.phone || "",
   });
+
+  const displayEmail = user?.email || userProfile?.email || "";
 
   const initials = (userProfile?.name || user?.displayName || "Pitch Owner")
     .split(" ")
@@ -44,10 +45,13 @@ export const OwnerProfile: React.FC = () => {
     .toUpperCase() || "PO";
 
   useEffect(() => {
+    setAvatarError(false);
+  }, [userProfile?.avatar]);
+
+  useEffect(() => {
     if (userProfile) {
       setFormData({
         name: userProfile.name || "",
-        email: userProfile.email || "",
         phone: userProfile.phone || "",
       });
     }
@@ -70,7 +74,6 @@ export const OwnerProfile: React.FC = () => {
   const handleSave = async () => {
     await updateProfile({
       name: formData.name,
-      email: formData.email,
       phone: formData.phone,
     });
     setIsEditing(false);
@@ -159,11 +162,13 @@ export const OwnerProfile: React.FC = () => {
                   <h1 className="text-xl sm:text-2xl font-extrabold text-text-primary tracking-tight">
                     {userProfile?.name || "Pitch Owner"}
                   </h1>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#38BDF8]/10 text-[#38BDF8] border border-[#38BDF8]/30 uppercase tracking-wider">
-                      Verified Pitch Owner
-                    </span>
-                  </div>
+                  {userProfile?.isVerified === true && (
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#38BDF8]/10 text-[#38BDF8] border border-[#38BDF8]/30 uppercase tracking-wider">
+                        Verified Pitch Owner
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -200,10 +205,14 @@ export const OwnerProfile: React.FC = () => {
                     </label>
                     <input
                       type="email"
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      className="w-full bg-surface-raised border border-border-subtle rounded-xl px-3.5 py-2.5 text-xs font-bold text-text-primary outline-none focus:border-[#38BDF8]"
+                      value={displayEmail}
+                      readOnly
+                      aria-readonly="true"
+                      className="w-full bg-surface-raised/60 border border-border-subtle rounded-xl px-3.5 py-2.5 text-xs font-bold text-text-secondary outline-none cursor-not-allowed"
                     />
+                    <p className="text-[11px] text-text-tertiary mt-1">
+                      Your login email can&apos;t be changed here.
+                    </p>
                   </div>
 
                   <div className="sm:col-span-2">
@@ -246,7 +255,7 @@ export const OwnerProfile: React.FC = () => {
                       Email Address
                     </span>
                     <span className="text-xs font-bold text-text-primary truncate block">
-                      {formData.email || "Not provided"}
+                      {displayEmail || "Not provided"}
                     </span>
                   </div>
                 </div>

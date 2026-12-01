@@ -21,6 +21,7 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
+  deleteField,
   getDocs,
   collection,
   query,
@@ -296,6 +297,39 @@ async function runTestSuite() {
       contactNumber: "+256 701 987 654",
       createdAt: now.toISOString(),
       updatedAt: now.toISOString(),
+    });
+
+    // 5. User profile records for users/{uid}.isVerified protection tests
+    await setDoc(doc(db, "users/user_player1"), {
+      id: "user_player1",
+      name: "Player One",
+      email: "player1@example.com",
+      phone: "+256772111222",
+      role: "PLAYER",
+      roles: ["PLAYER"],
+      createdAt: now.toISOString(),
+    });
+
+    await setDoc(doc(db, "users/user_verified_owner"), {
+      id: "user_verified_owner",
+      name: "Verified Owner",
+      email: "owner@example.com",
+      phone: "+256772333444",
+      role: "OWNER",
+      roles: ["PLAYER", "OWNER"],
+      isVerified: true,
+      createdAt: now.toISOString(),
+    });
+
+    await setDoc(doc(db, "users/user_suspended"), {
+      id: "user_suspended",
+      name: "Suspended User",
+      email: "suspended@example.com",
+      phone: "+256772555666",
+      role: "PLAYER",
+      roles: ["PLAYER"],
+      status: "suspended",
+      createdAt: now.toISOString(),
     });
   });
 
@@ -934,6 +968,265 @@ async function runTestSuite() {
           contactNumber: "+256 701 333 222",
           createdAt: now,
           updatedAt: now,
+        })
+      );
+    }
+  );
+
+  // ============================================================================
+  // SUITE G: USER PROFILE isVerified PROTECTION (match /users/{userId})
+  // ============================================================================
+  printSuiteHeader("Suite G: User Profile isVerified Protection");
+
+  const verifiedOwnerDb = testEnv.authenticatedContext("user_verified_owner").firestore();
+  const newUser1Db = testEnv.authenticatedContext("user_new_blocked").firestore();
+  const newUser2Db = testEnv.authenticatedContext("user_new_allowed").firestore();
+  const newUser3Db = testEnv.authenticatedContext("user_new_false").firestore();
+
+  await recordTest(
+    "TC-USR01",
+    "Suite G",
+    "Normal user CAN update their own profile without touching isVerified",
+    async () => {
+      // User without isVerified updates name & phone
+      await assertSucceeds(
+        updateDoc(doc(playerDb, "users/user_player1"), {
+          name: "Player One Updated",
+          phone: "+256772999000",
+        })
+      );
+
+      // Admin-verified owner updates name while leaving isVerified unchanged
+      await assertSucceeds(
+        updateDoc(doc(verifiedOwnerDb, "users/user_verified_owner"), {
+          name: "Verified Owner Updated",
+        })
+      );
+    }
+  );
+
+  await recordTest(
+    "TC-USR02",
+    "Suite G",
+    "Normal user CANNOT set or modify isVerified on their own doc",
+    async () => {
+      // Attempting to add isVerified: true on own doc is denied
+      await assertFails(
+        updateDoc(doc(playerDb, "users/user_player1"), {
+          isVerified: true,
+        })
+      );
+
+      // Attempting to change an existing isVerified value on own doc is denied
+      await assertFails(
+        updateDoc(doc(verifiedOwnerDb, "users/user_verified_owner"), {
+          isVerified: false,
+        })
+      );
+    }
+  );
+
+  await recordTest(
+    "TC-USR03",
+    "Suite G",
+    "Normal user CANNOT create their doc with isVerified: true (absent or false allowed)",
+    async () => {
+      const now = new Date().toISOString();
+
+      // Creating doc with isVerified: true is denied
+      await assertFails(
+        setDoc(doc(newUser1Db, "users/user_new_blocked"), {
+          id: "user_new_blocked",
+          name: "Sneaky Owner",
+          email: "sneaky@example.com",
+          role: "OWNER",
+          roles: ["PLAYER", "OWNER"],
+          isVerified: true,
+          createdAt: now,
+        })
+      );
+
+      // Creating doc with non-false isVerified value is denied
+      await assertFails(
+        setDoc(doc(newUser1Db, "users/user_new_blocked"), {
+          id: "user_new_blocked",
+          name: "Sneaky Owner",
+          email: "sneaky@example.com",
+          role: "OWNER",
+          roles: ["PLAYER", "OWNER"],
+          isVerified: "yes" as any,
+          createdAt: now,
+        })
+      );
+
+      // Creating doc without isVerified succeeds
+      await assertSucceeds(
+        setDoc(doc(newUser2Db, "users/user_new_allowed"), {
+          id: "user_new_allowed",
+          name: "Honest Owner",
+          email: "honest@example.com",
+          role: "OWNER",
+          roles: ["PLAYER", "OWNER"],
+          createdAt: now,
+        })
+      );
+
+      // Creating doc with isVerified: false succeeds
+      await assertSucceeds(
+        setDoc(doc(newUser3Db, "users/user_new_false"), {
+          id: "user_new_false",
+          name: "Honest Player",
+          email: "honest-player@example.com",
+          role: "PLAYER",
+          roles: ["PLAYER"],
+          isVerified: false,
+          createdAt: now,
+        })
+      );
+    }
+  );
+
+  await recordTest(
+    "TC-USR04",
+    "Suite G",
+    "Admin CAN set and toggle isVerified on another user's doc",
+    async () => {
+      await assertSucceeds(
+        updateDoc(doc(adminDb, "users/user_player1"), {
+          isVerified: true,
+          updatedAt: new Date().toISOString(),
+        })
+      );
+
+      await assertSucceeds(
+        updateDoc(doc(adminDb, "users/user_player1"), {
+          isVerified: false,
+          updatedAt: new Date().toISOString(),
+        })
+      );
+    }
+  );
+
+  // ============================================================================
+  // SUITE H: USER PROFILE status PROTECTION (match /users/{userId})
+  // ============================================================================
+  printSuiteHeader("Suite H: User Profile status Protection");
+
+  const suspendedUserDb = testEnv.authenticatedContext("user_suspended").firestore();
+  const newStatusBlockedDb = testEnv.authenticatedContext("user_status_blocked").firestore();
+  const newStatusActiveDb = testEnv.authenticatedContext("user_status_active").firestore();
+
+  await recordTest(
+    "TC-USR05",
+    "Suite H",
+    "Normal user CANNOT change status from suspended to active, remove status, or add status",
+    async () => {
+      // Suspended user attempting to reactivate themselves is denied
+      await assertFails(
+        updateDoc(doc(suspendedUserDb, "users/user_suspended"), {
+          status: "active",
+        })
+      );
+
+      // Suspended user attempting to delete the status field is denied
+      await assertFails(
+        updateDoc(doc(suspendedUserDb, "users/user_suspended"), {
+          status: deleteField(),
+        })
+      );
+
+      // User without status attempting to add status on update is denied
+      await assertFails(
+        updateDoc(doc(playerDb, "users/user_player1"), {
+          status: "active",
+        })
+      );
+    }
+  );
+
+  await recordTest(
+    "TC-USR06",
+    "Suite H",
+    "Normal user CANNOT create their doc with status 'suspended' (absent or 'active' allowed)",
+    async () => {
+      const now = new Date().toISOString();
+
+      // Creating doc with status: 'suspended' is denied
+      await assertFails(
+        setDoc(doc(newStatusBlockedDb, "users/user_status_blocked"), {
+          id: "user_status_blocked",
+          name: "Bad Status User",
+          email: "badstatus@example.com",
+          role: "PLAYER",
+          roles: ["PLAYER"],
+          status: "suspended",
+          createdAt: now,
+        })
+      );
+
+      // Creating doc with arbitrary non-'active' status is denied
+      await assertFails(
+        setDoc(doc(newStatusBlockedDb, "users/user_status_blocked"), {
+          id: "user_status_blocked",
+          name: "Bad Status User",
+          email: "badstatus@example.com",
+          role: "PLAYER",
+          roles: ["PLAYER"],
+          status: "ACTIVE",
+          createdAt: now,
+        })
+      );
+
+      // Creating doc with status: 'active' succeeds
+      await assertSucceeds(
+        setDoc(doc(newStatusActiveDb, "users/user_status_active"), {
+          id: "user_status_active",
+          name: "Active New User",
+          email: "active-new@example.com",
+          role: "PLAYER",
+          roles: ["PLAYER"],
+          status: "active",
+          createdAt: now,
+        })
+      );
+    }
+  );
+
+  await recordTest(
+    "TC-USR07",
+    "Suite H",
+    "Normal profile edit (displayName) still succeeds without touching status or isVerified",
+    async () => {
+      await assertSucceeds(
+        updateDoc(doc(playerDb, "users/user_player1"), {
+          displayName: "Player One Display",
+        })
+      );
+
+      await assertSucceeds(
+        updateDoc(doc(suspendedUserDb, "users/user_suspended"), {
+          displayName: "Suspended User Display",
+        })
+      );
+    }
+  );
+
+  await recordTest(
+    "TC-USR08",
+    "Suite H",
+    "Admin CAN set status ('suspended' and 'active') on another user's doc",
+    async () => {
+      await assertSucceeds(
+        updateDoc(doc(adminDb, "users/user_player1"), {
+          status: "suspended",
+          updatedAt: new Date().toISOString(),
+        })
+      );
+
+      await assertSucceeds(
+        updateDoc(doc(adminDb, "users/user_player1"), {
+          status: "active",
+          updatedAt: new Date().toISOString(),
         })
       );
     }

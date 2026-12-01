@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useParams, useNavigate, useSearchParams, Link } from "react-router-dom";
 import { collection, doc, setDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { 
   ArrowLeft, ArrowRight, CheckCircle2, Clock, UploadCloud, FileImage, CreditCard, ShieldCheck, Check, Wallet, Home,
-  Zap, AlertCircle, Info, Shield, FileCheck, AlertTriangle
+  Zap, AlertCircle, Info, Shield, FileCheck, AlertTriangle, RefreshCw, X
 } from "lucide-react";
 import { useUser } from "../context/UserContext";
 import { useBooking } from "../context/BookingContext";
@@ -29,12 +30,10 @@ const stepVariants = {
   enter: (direction: number) => ({
     x: direction > 0 ? 18 : -18,
     opacity: 0,
-    filter: "blur(2px)",
   }),
   center: {
     x: 0,
     opacity: 1,
-    filter: "blur(0px)",
     transition: {
       duration: 0.28,
       ease: [0.22, 1, 0.36, 1] as const,
@@ -43,7 +42,6 @@ const stepVariants = {
   exit: (direction: number) => ({
     x: direction > 0 ? -18 : 18,
     opacity: 0,
-    filter: "blur(2px)",
     transition: {
       duration: 0.18,
       ease: [0.22, 1, 0.36, 1] as const,
@@ -100,6 +98,9 @@ export const BookPitch: React.FC = () => {
   const profilePhone = (userProfile as any)?.phone || (user as any)?.phoneNumber || "";
   const [playerPhone, setPlayerPhone] = useState<string>("");
   const [phoneError, setPhoneError] = useState<string>("");
+  const [selectedPeriod, setSelectedPeriod] = useState<"all" | "morning" | "afternoon" | "evening">("all");
+  const [slotRetryNonce, setSlotRetryNonce] = useState<number>(0);
+  const [selectionHint, setSelectionHint] = useState<{ message: string; suggestedTime?: string } | null>(null);
 
   useEffect(() => {
     if (profilePhone) {
@@ -147,7 +148,7 @@ export const BookPitch: React.FC = () => {
     amenities: realPitch.amenities || [],
     openingHour: realPitch.openingHour || "06:00",
     closingHour: realPitch.closingHour || "23:00",
-    blockedDates: [],
+    blockedDates: Array.isArray((realPitch as any).blockedDates) ? (realPitch as any).blockedDates : [],
   } : null;
 
   // Next 14 days calendar starting from today's date
@@ -155,9 +156,8 @@ export const BookPitch: React.FC = () => {
     const list = [];
     const today = new Date();
     for (let i = 0; i < 14; i++) {
-      const d = new Date();
-      d.setDate(today.getDate() + i);
-      const dayName = d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+      const dayName = d.toLocaleDateString('en-US', { weekday: 'short' });
       const fullDayName = d.toLocaleDateString('en-US', { weekday: 'long' });
       const dayNum = d.getDate();
       const monthStr = d.toLocaleDateString('en-US', { month: 'short' });
@@ -180,17 +180,45 @@ export const BookPitch: React.FC = () => {
     return list;
   }, []);
 
+  // Ensure URL-provided date stays within the selectable 14-day window
+  useEffect(() => {
+    if (calendarDays.length === 0) return;
+    const isInWindow = calendarDays.some((d) => d.fullDateStr === selectedDate);
+    if (!isInWindow) {
+      setSelectedDate(calendarDays[0].fullDateStr);
+      setSelectedTimes([]);
+    }
+  }, [calendarDays, selectedDate]);
+
   const timesList = React.useMemo(() => {
-    let open = turf?.openingHour || "07:00";
-    let close = turf?.closingHour || "22:00";
-    const openHour = parseInt(open.split(':')[0]);
-    const closeHour = parseInt(close.split(':')[0]);
+    const open = turf?.openingHour || "07:00";
+    const close = turf?.closingHour || "22:00";
+    const parsedOpen = parseInt(open.split(':')[0], 10);
+    const parsedClose = parseInt(close.split(':')[0], 10);
+    const openHour = Number.isNaN(parsedOpen) ? 7 : Math.max(0, Math.min(23, parsedOpen));
+    let closeHour = Number.isNaN(parsedClose) ? 22 : parsedClose;
+    if (closeHour === 0) closeHour = 24;
+    if (closeHour <= openHour) closeHour = Math.min(24, openHour + 1);
+    closeHour = Math.min(24, closeHour);
     const list: string[] = [];
     for (let h = openHour; h < closeHour; h++) {
       list.push(`${String(h).padStart(2, '0')}:00`);
     }
     return list;
-  }, [turf]);
+  }, [turf?.openingHour, turf?.closingHour]);
+
+  const formatEndHour = (startTime: string, hours = 1) => {
+    const startH = parseInt(startTime.split(':')[0], 10);
+    const endH = (Number.isNaN(startH) ? 0 : startH) + hours;
+    return `${String(endH % 24).padStart(2, '0')}:00`;
+  };
+
+  const getSlotPeriod = (time: string): "morning" | "afternoon" | "evening" => {
+    const h = parseInt(time.split(':')[0], 10);
+    if (h < 12) return "morning";
+    if (h < 17) return "afternoon";
+    return "evening";
+  };
 
   const depositPercentage = (realPitch as any)?.depositPercentage ?? (turf as any)?.depositPercentage;
   const hasValidPrice = !!turf && typeof turf.pricePerHour === 'number' && turf.pricePerHour > 0;
@@ -278,7 +306,7 @@ export const BookPitch: React.FC = () => {
     });
 
     return () => unsubscribe();
-  }, [turf?.id, selectedDate]);
+  }, [turf?.id, selectedDate, slotRetryNonce]);
 
   // 15-minute auto-release payment window timer
   useEffect(() => {
@@ -346,14 +374,113 @@ export const BookPitch: React.FC = () => {
     }
   }, [paramTime, loadingPitch, loadingBookings, hasError, bookingStep, timesList, selectedDate, slotAvailabilityList]);
 
+  // Reconcile selectedTimes in real time if a slot is booked/held/blocked while browsing Step 1
+  useEffect(() => {
+    if (loadingBookings || hasError || bookingStep !== 1 || selectedTimes.length === 0) return;
+    const stillValid = selectedTimes.filter((time) => {
+      if (!timesList.includes(time)) return false;
+      if (isSlotPassed(time, selectedDate)) return false;
+      const status = getSlotStatus(time);
+      return status === 'available' || status === 'tentative';
+    });
+    if (stillValid.length !== selectedTimes.length) {
+      // Keep the longest contiguous block starting from the first remaining valid slot
+      const contiguous: string[] = [];
+      for (const t of stillValid) {
+        if (contiguous.length === 0) {
+          contiguous.push(t);
+        } else {
+          const prevIdx = timesList.indexOf(contiguous[contiguous.length - 1]);
+          const curIdx = timesList.indexOf(t);
+          if (curIdx === prevIdx + 1) {
+            contiguous.push(t);
+          } else {
+            break;
+          }
+        }
+      }
+      setSelectedTimes(contiguous);
+      setSelectionHint({
+        message: "A previously selected slot is no longer available and was removed.",
+      });
+    }
+  }, [slotAvailabilityList, loadingBookings, hasError, bookingStep, selectedDate, timesList]);
+
+  const isSelectedDateBlocked = useMemo(() => {
+    return Boolean(turf?.blockedDates?.includes(selectedDate));
+  }, [turf?.blockedDates, selectedDate]);
+
+  const slotAvailabilitySummary = useMemo(() => {
+    const counts = {
+      all: 0,
+      morning: 0,
+      afternoon: 0,
+      evening: 0,
+    };
+    const totals = {
+      all: timesList.length,
+      morning: 0,
+      afternoon: 0,
+      evening: 0,
+    };
+    for (const time of timesList) {
+      const period = getSlotPeriod(time);
+      totals[period] += 1;
+      if (isSelectedDateBlocked || hasError) continue;
+      const status = getSlotStatus(time);
+      const passed = isSlotPassed(time, selectedDate);
+      if (!passed && (status === 'available' || status === 'tentative')) {
+        counts.all += 1;
+        counts[period] += 1;
+      }
+    }
+    return { counts, totals };
+  }, [timesList, slotAvailabilityList, selectedDate, isSelectedDateBlocked, hasError]);
+
+  const filteredTimesList = useMemo(() => {
+    if (selectedPeriod === "all") return timesList;
+    return timesList.filter((t) => getSlotPeriod(t) === selectedPeriod);
+  }, [timesList, selectedPeriod]);
+
+  const selectedDateMeta = useMemo(() => {
+    return calendarDays.find((d) => d.fullDateStr === selectedDate) || calendarDays[0];
+  }, [calendarDays, selectedDate]);
+
+  const nextAvailableDay = useMemo(() => {
+    const currentIdx = calendarDays.findIndex((d) => d.fullDateStr === selectedDate);
+    for (let i = Math.max(0, currentIdx) + 1; i < calendarDays.length; i++) {
+      if (!turf?.blockedDates?.includes(calendarDays[i].fullDateStr)) {
+        return calendarDays[i];
+      }
+    }
+    return null;
+  }, [calendarDays, selectedDate, turf?.blockedDates]);
+
+  const selectedRangeLabel = useMemo(() => {
+    if (selectedTimes.length === 0) return "";
+    const sorted = [...selectedTimes].sort((a, b) => timesList.indexOf(a) - timesList.indexOf(b));
+    const start = sorted[0];
+    const end = formatEndHour(sorted[sorted.length - 1], 1);
+    return `${start} – ${end}`;
+  }, [selectedTimes, timesList]);
+
   const handleSlotClick = (time: string) => {
     setErrorMsg("");
+    setSelectionHint(null);
+    if (isSelectedDateBlocked) {
+      setSelectionHint({ message: "This pitch is closed on the selected date. Please pick another day." });
+      return;
+    }
     if (hasError) {
-      setErrorMsg("Couldn't load current availability — please refresh before booking.");
+      setSelectionHint({ message: "Couldn't load live availability — tap Retry above before booking." });
       return;
     }
     if (isSlotPassed(time, selectedDate)) {
-      setErrorMsg("This time slot has already passed. Please select a future time slot.");
+      setSelectionHint({ message: "This time slot has already passed. Please choose a future slot." });
+      return;
+    }
+    const status = getSlotStatus(time);
+    if (status === 'booked' || status === 'blocked' || status === 'held') {
       return;
     }
     setSelectedTimes(prev => {
@@ -361,12 +488,12 @@ export const BookPitch: React.FC = () => {
         if (prev.length <= 1) return [];
         const indices = prev.map(t => timesList.indexOf(t)).sort((a, b) => a - b);
         const currentIndex = timesList.indexOf(time);
-        if (currentIndex === indices[0]) {
-          return prev.filter(t => t !== time);
-        } else if (currentIndex === indices[indices.length - 1]) {
+        if (currentIndex === indices[0] || currentIndex === indices[indices.length - 1]) {
           return prev.filter(t => t !== time);
         } else {
-          setErrorMsg("Your selection must be consecutive. Deselecting this would leave a gap.");
+          setSelectionHint({
+            message: "Selected hours must stay consecutive. Deselect from the start or end, or clear to pick a new range.",
+          });
           return prev;
         }
       } else {
@@ -377,7 +504,10 @@ export const BookPitch: React.FC = () => {
         if (isAdjacent) {
           return [...prev, time].sort((a, b) => timesList.indexOf(a) - timesList.indexOf(b));
         } else {
-          setErrorMsg("Please select consecutive time slots.");
+          setSelectionHint({
+            message: `Multi-hour bookings must be consecutive.`,
+            suggestedTime: time,
+          });
           return prev;
         }
       }
@@ -663,7 +793,7 @@ export const BookPitch: React.FC = () => {
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] as const }}
-        className="w-full max-w-2xl mx-auto p-4 mb-24"
+        className="w-full max-w-2xl mx-auto p-4 pb-40"
       >
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
@@ -740,35 +870,61 @@ export const BookPitch: React.FC = () => {
               className="space-y-6 scroll-mt-24"
             >
               <div>
-                <h2 id="heading-select-date" className="text-[14px] font-bold text-text-primary px-1 font-sans mb-3 scroll-mt-24">Select Date</h2>
-                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 px-1">
+                <div className="flex items-baseline justify-between gap-2 px-1 mb-3">
+                  <h2 id="heading-select-date" className="text-[14px] font-bold text-text-primary font-sans scroll-mt-24">
+                    Select Date
+                  </h2>
+                  {selectedDateMeta && (
+                    <span className="text-xs font-medium text-text-secondary tabular-nums">
+                      {selectedDateMeta.isToday
+                        ? `Today · ${selectedDateMeta.monthStr} ${selectedDateMeta.dayNum}`
+                        : `${selectedDateMeta.dayName}, ${selectedDateMeta.monthStr} ${selectedDateMeta.dayNum}`}
+                    </span>
+                  )}
+                </div>
+                <div
+                  role="group"
+                  aria-label="Booking dates"
+                  className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 px-1 snap-x"
+                >
                   {calendarDays.map((d) => {
                     const isSelected = selectedDate === d.fullDateStr;
+                    const isDateBlocked = Boolean(turf.blockedDates?.includes(d.fullDateStr));
                     return (
                       <motion.button
                         key={d.fullDateStr}
                         type="button"
-                        whileHover={{ y: -2 }}
-                        whileTap={{ scale: 0.96 }}
+                        disabled={isDateBlocked}
+                        aria-pressed={isSelected}
+                        whileHover={!isDateBlocked ? { y: -2 } : undefined}
+                        whileTap={!isDateBlocked ? { scale: 0.96 } : undefined}
                         transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                        onClick={() => { setSelectedDate(d.fullDateStr); setSelectedTimes([]); }}
-                        className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all min-w-[64px] h-[76px] shrink-0 cursor-pointer ${
+                        onClick={() => {
+                          setSelectedDate(d.fullDateStr);
+                          setSelectedTimes([]);
+                          setSelectedPeriod("all");
+                          setSelectionHint(null);
+                          setErrorMsg("");
+                        }}
+                        className={`snap-start flex flex-col items-center justify-center p-2 rounded-xl transition-all min-w-[68px] h-[78px] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-lime ${
                           isSelected
-                            ? "bg-primary-lime text-accent-text font-bold border border-primary-lime shadow-md shadow-primary-lime/20"
-                            : "bg-surface-card border border-border-subtle text-text-primary hover:border-[#383838] hover:bg-surface-raised"
+                            ? "bg-primary-lime text-accent-text font-bold border border-primary-lime shadow-md shadow-primary-lime/20 cursor-pointer"
+                            : isDateBlocked
+                              ? "bg-surface-raised/40 border border-border-subtle/50 text-text-disabled cursor-not-allowed"
+                              : "bg-surface-card border border-border-subtle text-text-primary hover:border-border-prominent hover:bg-surface-raised cursor-pointer"
                         }`}
                       >
                         <div className="w-full flex justify-center text-[11px] mb-0.5">
                           <span className={isSelected ? "font-bold text-accent-text" : "font-medium text-text-secondary"}>
-                            {d.dayName}
+                            {d.isToday ? "Today" : d.dayName}
                           </span>
                         </div>
-                        <div className="w-full flex justify-center text-[22px] font-black leading-none mb-0.5">
+                        <div className="w-full flex justify-center text-[22px] font-black leading-none mb-0.5 tabular-nums">
                           {d.dayNum}
                         </div>
-                        <div className="w-full flex justify-center text-[9px] uppercase tracking-wider font-bold">
-                          <span className={isSelected ? "text-accent-text/70" : "text-text-secondary"}>
-                            {d.monthStr}
+                        <div className="w-full flex justify-center text-[10px] font-semibold">
+                          <span className={isSelected ? "text-accent-text/80" : "text-text-secondary"}>
+                            {isDateBlocked ? "Closed" : d.monthStr}
                           </span>
                         </div>
                       </motion.button>
@@ -783,7 +939,7 @@ export const BookPitch: React.FC = () => {
                 selectedTime={selectedTimes.length > 0 ? selectedTimes[0] : null}
                 endTime={
                   selectedTimes.length > 0
-                    ? `${String(parseInt(selectedTimes[selectedTimes.length - 1].split(':')[0]) + 1).padStart(2, '0')}:00`
+                    ? formatEndHour(selectedTimes[selectedTimes.length - 1], 1)
                     : null
                 }
                 pitchName={turf.name}
@@ -791,102 +947,308 @@ export const BookPitch: React.FC = () => {
                 longitude={turf.longitude}
               />
 
-              <div>
-                <h2 id="heading-select-times" className="text-[14px] font-bold text-text-primary px-1 font-sans mb-3 scroll-mt-24">Select Times</h2>
-                {loadingBookings ? (
-                  <div className="py-12 flex justify-center"><Loader2 className="animate-spin text-primary-lime" /></div>
-                ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {timesList.map((time) => {
-                      const status = getSlotStatus(time);
-                      const isSelected = selectedTimes.includes(time);
-                      const isPassed = isSlotPassed(time, selectedDate);
-                      const isBooked = status === 'booked' || status === 'blocked';
-                      const isHeld = status === 'held';
-                      const isTentative = status === 'tentative';
-                      const isDisabled = hasError || isBooked || isHeld || isPassed;
-                      const endHourNum = parseInt(time.split(':')[0]) + 1;
-                      const endHour = `${String(endHourNum).padStart(2, '0')}:00`;
-                      
-                      return (
-                        <motion.button
-                          key={time}
-                          type="button"
-                          disabled={isDisabled}
-                          whileHover={!isDisabled ? { scale: 1.02 } : undefined}
-                          whileTap={!isDisabled ? { scale: 0.98 } : undefined}
-                          transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                          onClick={() => handleSlotClick(time)}
-                          className={`w-full flex flex-col items-center justify-center py-3 rounded-xl transition-all text-center gap-1 border cursor-pointer relative overflow-hidden ${
-                            isSelected
-                              ? "bg-primary-lime border-primary-lime text-accent-text shadow-[0_0_15px_rgba(168,255,0,0.2)]"
-                              : isDisabled
-                                ? "bg-surface-raised/50 border-transparent text-text-disabled cursor-not-allowed"
-                                : isTentative
-                                  ? "bg-amber-500/10 border-amber-500/40 text-amber-200 hover:bg-amber-500/20 shadow-xs"
-                                  : "bg-surface-card border-border-subtle text-text-primary hover:bg-surface-raised"
-                          }`}
-                        >
-                          <span className="text-[15px] font-extrabold tracking-tight">
-                            {time} - {endHour}
-                          </span>
-                          <span className={`text-[9px] font-bold uppercase tracking-wider ${
-                            isSelected 
-                              ? "text-accent-text/70" 
-                              : isTentative
-                                ? "text-amber-400 font-bold flex items-center gap-0.5"
-                                : "text-text-secondary"
-                          }`}>
-                            {isBooked ? "Reserved" : isPassed ? "Passed" : isHeld ? "In Cart" : isTentative ? "Held, not guaranteed" : `UGX ${(turf.pricePerHour / 1000).toFixed(0)}k`}
-                          </span>
-                        </motion.button>
-                      );
-                    })}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                  <div>
+                    <h2 id="heading-select-times" className="text-[14px] font-bold text-text-primary font-sans scroll-mt-24">
+                      Select Time Frame
+                    </h2>
+                    <p className="text-xs text-text-secondary mt-0.5 tabular-nums">
+                      {loadingBookings
+                        ? "Checking live availability..."
+                        : isSelectedDateBlocked
+                          ? "Closed on this date"
+                          : hasError
+                            ? "Live availability unavailable"
+                            : `${slotAvailabilitySummary.counts.all} ${slotAvailabilitySummary.counts.all === 1 ? "slot" : "slots"} available · Tap consecutive hours`}
+                    </p>
+                  </div>
+
+                  {selectedTimes.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedTimes([]);
+                        setSelectionHint(null);
+                      }}
+                      className="min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-raised transition-colors inline-flex items-center gap-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-lime"
+                    >
+                      <X size={13} />
+                      <span>Clear</span>
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-3 text-[11px] font-medium text-text-secondary">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span aria-hidden="true" className="w-2.5 h-2.5 rounded-xs bg-surface-card border border-border-prominent" />
+                        Open
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span aria-hidden="true" className="w-2.5 h-2.5 rounded-xs bg-amber-500/30 border border-amber-500/60" />
+                        Held
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span aria-hidden="true" className="w-2.5 h-2.5 rounded-xs bg-surface-raised border border-border-subtle opacity-60" />
+                        Taken
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Time-of-day segmented filter */}
+                {!loadingBookings && !hasError && !isSelectedDateBlocked && timesList.length > 6 && (
+                  <div
+                    role="tablist"
+                    aria-label="Filter time slots by part of day"
+                    className="flex items-center gap-1 p-1 bg-surface-raised rounded-xl border border-border-subtle overflow-x-auto no-scrollbar"
+                  >
+                    {(
+                      [
+                        { id: "all", label: "All" },
+                        { id: "morning", label: "Morning" },
+                        { id: "afternoon", label: "Afternoon" },
+                        { id: "evening", label: "Evening" },
+                      ] as const
+                    )
+                      .filter((p) => p.id === "all" || slotAvailabilitySummary.totals[p.id] > 0)
+                      .map((period) => {
+                        const active = selectedPeriod === period.id;
+                        const count = slotAvailabilitySummary.counts[period.id];
+                        return (
+                          <button
+                            key={period.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => setSelectedPeriod(period.id)}
+                            className={`flex-1 min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-lime ${
+                              active
+                                ? "bg-surface-card text-text-primary shadow-xs border border-border-subtle"
+                                : "text-text-secondary hover:text-text-primary"
+                            }`}
+                          >
+                            {period.label}
+                            <span className="ml-1 text-[11px] opacity-70">{count}</span>
+                          </button>
+                        );
+                      })}
                   </div>
                 )}
 
+                {/* Contextual inline feedback for selection rules */}
+                {selectionHint && (
+                  <div
+                    role="status"
+                    className="bg-surface-card border border-border-prominent rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs text-text-primary"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Info size={15} className="text-primary-lime shrink-0" />
+                      <span className="leading-snug">{selectionHint.message}</span>
+                    </div>
+                    {selectionHint.suggestedTime && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedTimes([selectionHint.suggestedTime!]);
+                          setSelectionHint(null);
+                        }}
+                        className="shrink-0 min-h-[36px] px-3 py-1.5 rounded-lg bg-primary-lime text-accent-text font-bold text-xs whitespace-nowrap cursor-pointer hover:opacity-95 transition-opacity"
+                      >
+                        Start at {selectionHint.suggestedTime}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {loadingBookings ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3" aria-label="Loading available time slots">
+                    {Array.from({ length: 6 }).map((_, idx) => (
+                      <div
+                        key={idx}
+                        className="h-[72px] rounded-2xl bg-surface-raised/70 border border-border-subtle animate-pulse"
+                      />
+                    ))}
+                  </div>
+                ) : hasError ? (
+                  <div className="bg-surface-card border border-border-subtle rounded-2xl p-6 text-center space-y-3">
+                    <AlertCircle size={22} className="text-red-500 mx-auto" />
+                    <div className="space-y-1">
+                      <p className="text-sm font-bold text-text-primary">Couldn't load available time slots</p>
+                      <p className="text-xs text-text-secondary">
+                        Check your connection and retry to view live pitch availability.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSlotRetryNonce((n) => n + 1)}
+                      className="min-h-[44px] px-5 py-2.5 rounded-xl bg-primary-lime text-accent-text font-bold text-xs inline-flex items-center gap-2 cursor-pointer active:scale-[0.98] transition-transform"
+                    >
+                      <RefreshCw size={14} />
+                      <span>Retry</span>
+                    </button>
+                  </div>
+                ) : isSelectedDateBlocked ? (
+                  <div className="bg-surface-card border border-border-subtle rounded-2xl p-6 text-center space-y-3">
+                    <Clock size={22} className="text-text-secondary mx-auto" />
+                    <div className="space-y-1">
+                      <p className="text-sm font-bold text-text-primary">Pitch closed on this date</p>
+                      <p className="text-xs text-text-secondary">
+                        The venue is not taking bookings on {selectedDateMeta?.monthStr} {selectedDateMeta?.dayNum}.
+                      </p>
+                    </div>
+                    {nextAvailableDay && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedDate(nextAvailableDay.fullDateStr);
+                          setSelectedTimes([]);
+                          setSelectedPeriod("all");
+                          setSelectionHint(null);
+                        }}
+                        className="min-h-[44px] px-5 py-2.5 rounded-xl bg-primary-lime text-accent-text font-bold text-xs cursor-pointer active:scale-[0.98] transition-transform"
+                      >
+                        View {nextAvailableDay.dayName}, {nextAvailableDay.monthStr} {nextAvailableDay.dayNum}
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    {slotAvailabilitySummary.counts.all === 0 && (
+                      <div className="bg-surface-card border border-border-subtle rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                        <div className="space-y-0.5">
+                          <p className="text-xs font-bold text-text-primary">
+                            No open slots remaining for {selectedDateMeta?.isToday ? "today" : `${selectedDateMeta?.monthStr} ${selectedDateMeta?.dayNum}`}
+                          </p>
+                          <p className="text-[11px] text-text-secondary">
+                            Pick another date from the calendar above to book your match.
+                          </p>
+                        </div>
+                        {nextAvailableDay && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedDate(nextAvailableDay.fullDateStr);
+                              setSelectedTimes([]);
+                              setSelectedPeriod("all");
+                              setSelectionHint(null);
+                            }}
+                            className="min-h-[40px] px-4 py-2 rounded-xl bg-primary-lime text-accent-text font-bold text-xs whitespace-nowrap cursor-pointer active:scale-[0.98] transition-transform"
+                          >
+                            Check {nextAvailableDay.dayName} {nextAvailableDay.dayNum}
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {filteredTimesList.length === 0 ? (
+                      <div className="bg-surface-card border border-border-subtle rounded-2xl p-6 text-center space-y-2.5">
+                        <p className="text-xs font-semibold text-text-secondary">
+                          No time slots in this part of the day.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPeriod("all")}
+                          className="min-h-[40px] px-4 py-2 rounded-xl bg-surface-raised border border-border-subtle text-text-primary font-bold text-xs cursor-pointer"
+                        >
+                          Show all times
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {filteredTimesList.map((time) => {
+                          const status = getSlotStatus(time);
+                          const isSelected = selectedTimes.includes(time);
+                          const isPassed = isSlotPassed(time, selectedDate);
+                          const isBlocked = status === 'blocked';
+                          const isBooked = status === 'booked';
+                          const isHeld = status === 'held';
+                          const isTentative = status === 'tentative';
+                          const isDisabled = hasError || isBooked || isBlocked || isHeld || isPassed;
+                          const endHour = formatEndHour(time, 1);
+
+                          const statusCaption = isSelected
+                            ? hasValidPrice
+                              ? `Selected · UGX ${(turf.pricePerHour / 1000).toFixed(0)}k`
+                              : "Selected"
+                            : isBooked
+                              ? "Booked"
+                              : isBlocked
+                                ? "Unavailable"
+                                : isPassed
+                                  ? "Passed"
+                                  : isHeld
+                                    ? "In checkout"
+                                    : isTentative
+                                      ? "Held · Deposit secures"
+                                      : hasValidPrice
+                                        ? `UGX ${(turf.pricePerHour / 1000).toFixed(0)}k`
+                                        : "Price unavailable";
+
+                          return (
+                            <motion.button
+                              key={time}
+                              type="button"
+                              disabled={isDisabled}
+                              aria-pressed={isSelected}
+                              whileHover={!isDisabled ? { scale: 1.015 } : undefined}
+                              whileTap={!isDisabled ? { scale: 0.98 } : undefined}
+                              transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                              onClick={() => handleSlotClick(time)}
+                              className={`w-full min-h-[72px] flex flex-col items-center justify-center px-3 py-3.5 rounded-2xl transition-all text-center gap-1 border relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-lime ${
+                                isSelected
+                                  ? "bg-primary-lime border-primary-lime text-accent-text shadow-[0_6px_18px_rgba(63,98,18,0.22)] cursor-pointer"
+                                  : isDisabled
+                                    ? "bg-surface-raised/60 border-border-subtle/50 text-text-disabled cursor-not-allowed"
+                                    : isTentative
+                                      ? "bg-amber-500/10 border-amber-500/40 text-amber-900 dark:text-amber-200 hover:bg-amber-500/15 cursor-pointer"
+                                      : "bg-surface-card border-border-subtle text-text-primary hover:border-border-prominent hover:bg-surface-raised cursor-pointer"
+                              }`}
+                            >
+                              <span
+                                className={`text-[15px] font-extrabold tracking-tight tabular-nums inline-flex items-center gap-1.5 ${
+                                  isPassed || isBooked ? "line-through opacity-75" : ""
+                                }`}
+                              >
+                                {isSelected && <Check size={14} strokeWidth={3} aria-hidden="true" />}
+                                <span>{time} – {endHour}</span>
+                              </span>
+                              <span
+                                className={`text-[11px] font-semibold tracking-tight tabular-nums leading-tight ${
+                                  isSelected
+                                    ? "text-accent-text/90"
+                                    : isDisabled
+                                      ? "text-text-disabled"
+                                      : isTentative
+                                        ? "text-amber-700 dark:text-amber-400"
+                                        : "text-text-secondary"
+                                }`}
+                              >
+                                {statusCaption}
+                              </span>
+                            </motion.button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                )}
+
                 {ownOpenReservationForSelectedSlot ? (
-                  <div className="bg-amber-500/10 border border-amber-500/40 rounded-2xl p-4 flex items-center gap-3 text-amber-300 text-xs mt-3.5 animate-fadeIn">
-                    <AlertCircle size={18} className="shrink-0 text-amber-400" />
+                  <div className="bg-amber-500/10 border border-amber-500/40 rounded-2xl p-4 flex items-center gap-3 text-amber-900 dark:text-amber-300 text-xs mt-3.5 animate-fadeIn">
+                    <AlertCircle size={18} className="shrink-0 text-amber-600 dark:text-amber-400" />
                     <div className="leading-relaxed">
                       <span>This is your reservation. </span>
-                      <Link to="/bookings" className="underline font-bold text-amber-200 hover:text-white">
+                      <Link to="/bookings" className="underline font-bold text-amber-950 dark:text-amber-200 hover:opacity-80">
                         Secure it from My Bookings.
                       </Link>
                     </div>
                   </div>
                 ) : anySelectedSlotIsTentative && (
-                  <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3.5 flex items-center gap-3 text-amber-300 text-xs mt-3.5 animate-fadeIn">
-                    <Zap size={16} className="shrink-0 text-amber-400 animate-pulse" />
+                  <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3.5 flex items-center gap-3 text-amber-900 dark:text-amber-300 text-xs mt-3.5 animate-fadeIn">
+                    <Zap size={16} className="shrink-0 text-amber-600 dark:text-amber-400" />
                     <p className="leading-relaxed font-bold">
                       This slot is held. Pay a deposit to take it.
                     </p>
                   </div>
-                )}
-              </div>
-
-              <div className="fixed bottom-0 left-0 right-0 p-4 bg-app-base border-t border-border-subtle z-40 max-w-2xl mx-auto">
-                <motion.button
-                  type="button"
-                  whileHover={selectedTimes.length > 0 && !ownOpenReservationForSelectedSlot ? { scale: 1.01, boxShadow: "0 0 25px rgba(168,255,0,0.3)" } : undefined}
-                  whileTap={selectedTimes.length > 0 && !ownOpenReservationForSelectedSlot ? { scale: 0.98 } : undefined}
-                  transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                  disabled={!hasValidPrice || selectedTimes.length === 0 || Boolean(ownOpenReservationForSelectedSlot)}
-                  onClick={() => {
-                    if (ownOpenReservationForSelectedSlot) {
-                      setErrorMsg("This is your reservation. Secure it from My Bookings.");
-                      return;
-                    }
-                    handleNextStep(2);
-                  }}
-                  className="w-full h-14 bg-primary-lime hover:bg-[#96E600] disabled:opacity-50 disabled:hover:bg-primary-lime text-accent-text rounded-xl flex items-center justify-center transition-all shadow-[0_0_20px_rgba(168,255,0,0.2)] disabled:shadow-none font-bold tracking-wide active:scale-[0.98] cursor-pointer"
-                >
-                  Continue ({selectedTimes.length} slots)
-                </motion.button>
-                {!hasValidPrice && (
-                  <p className="text-xs text-red-400 text-center font-bold mt-2">
-                    This pitch does not have pricing configured yet. Please contact the facility owner.
-                  </p>
                 )}
               </div>
             </motion.div>
@@ -1121,38 +1483,6 @@ export const BookPitch: React.FC = () => {
                   </span>
                 </div>
               </div>
-
-              {/* Action Bar */}
-              <div className="fixed bottom-0 left-0 right-0 p-4 bg-app-base border-t border-border-subtle z-40 max-w-2xl mx-auto">
-                <motion.button
-                  type="button"
-                  whileHover={!ownOpenReservationForSelectedSlot ? { scale: 1.01, boxShadow: "0 0 25px rgba(168,255,0,0.3)" } : undefined}
-                  whileTap={!ownOpenReservationForSelectedSlot ? { scale: 0.98 } : undefined}
-                  transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                  disabled={!hasValidPrice || Boolean(ownOpenReservationForSelectedSlot)}
-                  onClick={() => {
-                    if (ownOpenReservationForSelectedSlot) {
-                      setErrorMsg("This is your reservation. Secure it from My Bookings.");
-                      return;
-                    }
-                    handleNextStep(3);
-                  }}
-                  className={`w-full h-14 rounded-xl flex items-center justify-center transition-all font-bold tracking-wide active:scale-[0.98] cursor-pointer disabled:opacity-50 ${
-                    selectedTier === 'TENTATIVE'
-                      ? 'bg-amber-500 hover:bg-amber-400 text-black shadow-[0_0_20px_rgba(245,158,11,0.25)]'
-                      : 'bg-primary-lime hover:bg-[#96E600] text-accent-text shadow-[0_0_20px_rgba(168,255,0,0.2)]'
-                  }`}
-                >
-                  {selectedTier === 'TENTATIVE'
-                    ? 'Review reservation'
-                    : (selectedTier === 'DEPOSIT' ? `Secure with Deposit (UGX ${(depositAmount + PLATFORM_FEE_UGX).toLocaleString()})` : 'Secure with Full Payment')}
-                </motion.button>
-                {!hasValidPrice && (
-                  <p className="text-xs text-red-400 text-center font-bold mt-2">
-                    This pitch does not have pricing configured yet. Please contact the facility owner.
-                  </p>
-                )}
-              </div>
             </motion.div>
           )}
 
@@ -1243,25 +1573,6 @@ export const BookPitch: React.FC = () => {
                       <span className="text-text-primary font-bold">Due Right Now</span>
                       <span className="text-primary-lime font-black text-base">UGX 0</span>
                     </div>
-                  </div>
-
-                  <div className="fixed bottom-0 left-0 right-0 p-4 bg-app-base border-t border-border-subtle z-40 max-w-2xl mx-auto">
-                    <motion.button
-                      type="button"
-                      whileHover={!isSubmitting ? { scale: 1.01, boxShadow: "0 0 25px rgba(245,158,11,0.3)" } : undefined}
-                      whileTap={!isSubmitting ? { scale: 0.98 } : undefined}
-                      transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                      disabled={!hasValidPrice || isSubmitting}
-                      onClick={handleBookingSubmit}
-                      className="w-full h-14 bg-amber-500 hover:bg-amber-400 text-black font-extrabold rounded-xl flex items-center justify-center transition-all shadow-[0_0_20px_rgba(245,158,11,0.25)] tracking-wide active:scale-[0.98] cursor-pointer disabled:opacity-50"
-                    >
-                      {isSubmitting ? <><Loader2 size={18} className="animate-spin mr-2" /> Reserving slot...</> : 'Reserve slot (pay at the pitch)'}
-                    </motion.button>
-                    {!hasValidPrice && (
-                      <p className="text-xs text-red-400 text-center font-bold mt-2">
-                        This pitch does not have pricing configured yet. Please contact the facility owner.
-                      </p>
-                    )}
                   </div>
                 </div>
               ) : !pitchPaymentPhone ? (
@@ -1400,34 +1711,6 @@ export const BookPitch: React.FC = () => {
                       </div>
                     </div>
                   )}
-
-                  <div className="fixed bottom-0 left-0 right-0 p-4 bg-app-base border-t border-border-subtle z-40 max-w-2xl mx-auto">
-                    <p className="text-[11px] text-text-secondary text-center mb-2 font-medium">
-                      Your slot is confirmed once the pitch owner verifies your payment. If it is not confirmed 1 hour before kickoff, the booking is cancelled automatically.
-                    </p>
-                    <motion.button
-                      type="button"
-                      whileHover={!isSubmitting && (proofUrl || isValidTransactionRef(transactionRef)) && pitchPaymentPhone ? { scale: 1.01, boxShadow: "0 0 25px rgba(168,255,0,0.3)" } : undefined}
-                      whileTap={!isSubmitting && (proofUrl || isValidTransactionRef(transactionRef)) && pitchPaymentPhone ? { scale: 0.98 } : undefined}
-                      transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                      disabled={!hasValidPrice || isSubmitting || (!proofUrl && !isValidTransactionRef(transactionRef)) || !pitchPaymentPhone}
-                      onClick={handleBookingSubmit}
-                      className="w-full h-14 bg-primary-lime hover:bg-[#96E600] disabled:opacity-50 disabled:hover:bg-primary-lime text-accent-text rounded-xl flex items-center justify-center transition-all shadow-[0_0_20px_rgba(168,255,0,0.2)] disabled:shadow-none font-bold tracking-wide active:scale-[0.98] cursor-pointer"
-                    >
-                      {isSubmitting ? (
-                        <><Loader2 size={18} className="animate-spin mr-2" /> Securing Pitch...</>
-                      ) : selectedTier === 'DEPOSIT' ? (
-                        'Confirm Deposit & Secure Slot'
-                      ) : (
-                        'Confirm Full Payment & Secure Slot'
-                      )}
-                    </motion.button>
-                    {!hasValidPrice && (
-                      <p className="text-xs text-red-400 text-center font-bold mt-2">
-                        This pitch does not have pricing configured yet. Please contact the facility owner.
-                      </p>
-                    )}
-                  </div>
                 </div>
               )}
             </motion.div>
@@ -1435,6 +1718,146 @@ export const BookPitch: React.FC = () => {
         </AnimatePresence>
 
       </motion.div>
+
+      {/* Viewport-pinned bottom action bar portaled outside transformed/animated ancestors */}
+      {typeof document !== "undefined" &&
+        (bookingStep === 1 ||
+          bookingStep === 2 ||
+          (bookingStep === 3 && (selectedTier === "TENTATIVE" || Boolean(pitchPaymentPhone)))) &&
+        createPortal(
+          <div
+            className="fixed bottom-0 inset-x-0 bg-app-base/95 backdrop-blur-md border-t border-border-subtle z-40"
+            style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+          >
+            <div className="max-w-2xl mx-auto p-4">
+              {bookingStep === 1 && (
+                <div className="space-y-2">
+                  {selectedTimes.length > 0 && (
+                    <div className="flex items-center justify-between gap-2 text-xs px-0.5 tabular-nums">
+                      <span className="font-semibold text-text-secondary truncate">
+                        {selectedDateMeta?.isToday ? "Today" : `${selectedDateMeta?.dayName}, ${selectedDateMeta?.monthStr} ${selectedDateMeta?.dayNum}`} · {selectedRangeLabel} ({selectedTimes.length} {selectedTimes.length === 1 ? "hr" : "hrs"})
+                      </span>
+                      {hasValidPrice && (
+                        <span className="font-extrabold text-text-primary shrink-0">
+                          UGX {basePitchTotal.toLocaleString()}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <motion.button
+                    type="button"
+                    whileHover={selectedTimes.length > 0 && !ownOpenReservationForSelectedSlot ? { scale: 1.01, boxShadow: "0 0 25px rgba(168,255,0,0.3)" } : undefined}
+                    whileTap={selectedTimes.length > 0 && !ownOpenReservationForSelectedSlot ? { scale: 0.98 } : undefined}
+                    transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                    disabled={!hasValidPrice || selectedTimes.length === 0 || Boolean(ownOpenReservationForSelectedSlot)}
+                    onClick={() => {
+                      if (ownOpenReservationForSelectedSlot) {
+                        setErrorMsg("This is your reservation. Secure it from My Bookings.");
+                        return;
+                      }
+                      handleNextStep(2);
+                    }}
+                    className="w-full h-13 bg-primary-lime hover:bg-[#96E600] disabled:opacity-50 disabled:hover:bg-primary-lime text-accent-text rounded-xl flex items-center justify-center transition-all shadow-[0_0_20px_rgba(168,255,0,0.2)] disabled:shadow-none font-bold tracking-wide active:scale-[0.98] cursor-pointer"
+                  >
+                    {selectedTimes.length === 0
+                      ? "Select a time slot"
+                      : `Continue (${selectedTimes.length} ${selectedTimes.length === 1 ? "slot" : "slots"})`}
+                  </motion.button>
+                  {!hasValidPrice && (
+                    <p className="text-xs text-red-400 text-center font-bold">
+                      This pitch does not have pricing configured yet. Please contact the facility owner.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {bookingStep === 2 && (
+                <>
+                  <motion.button
+                    type="button"
+                    whileHover={!ownOpenReservationForSelectedSlot ? { scale: 1.01, boxShadow: "0 0 25px rgba(168,255,0,0.3)" } : undefined}
+                    whileTap={!ownOpenReservationForSelectedSlot ? { scale: 0.98 } : undefined}
+                    transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                    disabled={!hasValidPrice || Boolean(ownOpenReservationForSelectedSlot)}
+                    onClick={() => {
+                      if (ownOpenReservationForSelectedSlot) {
+                        setErrorMsg("This is your reservation. Secure it from My Bookings.");
+                        return;
+                      }
+                      handleNextStep(3);
+                    }}
+                    className={`w-full h-14 rounded-xl flex items-center justify-center transition-all font-bold tracking-wide active:scale-[0.98] cursor-pointer disabled:opacity-50 ${
+                      selectedTier === 'TENTATIVE'
+                        ? 'bg-amber-500 hover:bg-amber-400 text-black shadow-[0_0_20px_rgba(245,158,11,0.25)]'
+                        : 'bg-primary-lime hover:bg-[#96E600] text-accent-text shadow-[0_0_20px_rgba(168,255,0,0.2)]'
+                    }`}
+                  >
+                    {selectedTier === 'TENTATIVE'
+                      ? 'Review reservation'
+                      : (selectedTier === 'DEPOSIT' ? `Secure with Deposit (UGX ${(depositAmount + PLATFORM_FEE_UGX).toLocaleString()})` : 'Secure with Full Payment')}
+                  </motion.button>
+                  {!hasValidPrice && (
+                    <p className="text-xs text-red-400 text-center font-bold mt-2">
+                      This pitch does not have pricing configured yet. Please contact the facility owner.
+                    </p>
+                  )}
+                </>
+              )}
+
+              {bookingStep === 3 && selectedTier === 'TENTATIVE' && (
+                <>
+                  <motion.button
+                    type="button"
+                    whileHover={!isSubmitting ? { scale: 1.01, boxShadow: "0 0 25px rgba(245,158,11,0.3)" } : undefined}
+                    whileTap={!isSubmitting ? { scale: 0.98 } : undefined}
+                    transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                    disabled={!hasValidPrice || isSubmitting}
+                    onClick={handleBookingSubmit}
+                    className="w-full h-14 bg-amber-500 hover:bg-amber-400 text-black font-extrabold rounded-xl flex items-center justify-center transition-all shadow-[0_0_20px_rgba(245,158,11,0.25)] tracking-wide active:scale-[0.98] cursor-pointer disabled:opacity-50"
+                  >
+                    {isSubmitting ? <><Loader2 size={18} className="animate-spin mr-2" /> Reserving slot...</> : 'Reserve slot (pay at the pitch)'}
+                  </motion.button>
+                  {!hasValidPrice && (
+                    <p className="text-xs text-red-400 text-center font-bold mt-2">
+                      This pitch does not have pricing configured yet. Please contact the facility owner.
+                    </p>
+                  )}
+                </>
+              )}
+
+              {bookingStep === 3 && selectedTier !== 'TENTATIVE' && Boolean(pitchPaymentPhone) && (
+                <>
+                  <p className="text-[11px] text-text-secondary text-center mb-2 font-medium">
+                    Your slot is confirmed once the pitch owner verifies your payment. If it is not confirmed 1 hour before kickoff, the booking is cancelled automatically.
+                  </p>
+                  <motion.button
+                    type="button"
+                    whileHover={!isSubmitting && (proofUrl || isValidTransactionRef(transactionRef)) && pitchPaymentPhone ? { scale: 1.01, boxShadow: "0 0 25px rgba(168,255,0,0.3)" } : undefined}
+                    whileTap={!isSubmitting && (proofUrl || isValidTransactionRef(transactionRef)) && pitchPaymentPhone ? { scale: 0.98 } : undefined}
+                    transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                    disabled={!hasValidPrice || isSubmitting || (!proofUrl && !isValidTransactionRef(transactionRef)) || !pitchPaymentPhone}
+                    onClick={handleBookingSubmit}
+                    className="w-full h-14 bg-primary-lime hover:bg-[#96E600] disabled:opacity-50 disabled:hover:bg-primary-lime text-accent-text rounded-xl flex items-center justify-center transition-all shadow-[0_0_20px_rgba(168,255,0,0.2)] disabled:shadow-none font-bold tracking-wide active:scale-[0.98] cursor-pointer"
+                  >
+                    {isSubmitting ? (
+                      <><Loader2 size={18} className="animate-spin mr-2" /> Securing Pitch...</>
+                    ) : selectedTier === 'DEPOSIT' ? (
+                      'Confirm Deposit & Secure Slot'
+                    ) : (
+                      'Confirm Full Payment & Secure Slot'
+                    )}
+                  </motion.button>
+                  {!hasValidPrice && (
+                    <p className="text-xs text-red-400 text-center font-bold mt-2">
+                      This pitch does not have pricing configured yet. Please contact the facility owner.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </Layout>
   );
 };

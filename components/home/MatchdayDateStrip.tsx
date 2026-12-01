@@ -37,18 +37,18 @@ export const MatchdayDateStrip: React.FC<MatchdayDateStripProps> = ({
   }, []);
 
   return (
-    <div id="matchday-date-strip" className="space-y-2">
+    <div id="matchday-date-strip" className="space-y-1.5">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5 text-xs font-bold text-text-primary tracking-tight">
-          <Calendar size={14} className="text-primary-lime" />
+        <div className="flex items-center gap-1.5 text-[11px] font-bold text-text-primary tracking-tight">
+          <Calendar size={12} className="text-primary-lime" />
           <span>Select Matchday</span>
         </div>
-        <span className="text-[11px] font-semibold text-text-tertiary">
-          Real-time pitch availability
+        <span className="text-[10px] font-semibold text-text-tertiary">
+          Real-time availability
         </span>
       </div>
 
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 pt-0.5">
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
         {matchdays.map((day) => {
           const isSelected = selectedDate === day.iso;
           return (
@@ -57,34 +57,34 @@ export const MatchdayDateStrip: React.FC<MatchdayDateStripProps> = ({
               id={`date-pill-${day.iso}`}
               type="button"
               onClick={() => onSelectDate(day.iso)}
-              className={`flex flex-col items-center justify-center min-w-[72px] sm:min-w-[80px] h-[66px] rounded-2xl px-2.5 py-1.5 border transition-all duration-200 cursor-pointer shrink-0 select-none ${
+              className={`flex flex-col items-center justify-center min-w-[54px] sm:min-w-[60px] h-[46px] rounded-[10px] px-2 py-1 border transition-all duration-150 cursor-pointer shrink-0 select-none ${
                 isSelected
-                  ? "bg-primary-lime text-accent-text border-primary-lime shadow-md shadow-primary-lime/20 scale-[1.02] font-black"
+                  ? "bg-primary-lime text-accent-text border-primary-lime shadow-xs font-bold"
                   : "bg-surface-card hover:bg-surface-raised border-border-subtle hover:border-border-prominent text-text-secondary hover:text-text-primary"
               }`}
             >
               <span
-                className={`text-[10px] uppercase font-bold tracking-wider ${
+                className={`text-[9px] uppercase font-bold tracking-wider leading-none ${
                   isSelected ? "text-accent-text/80" : day.isWeekend ? "text-[#38BDF8]" : "text-text-tertiary"
                 }`}
               >
                 {day.dayName}
               </span>
               <span
-                className={`text-lg leading-tight font-black ${
+                className={`text-sm leading-tight font-extrabold tabular-nums mt-0.5 ${
                   isSelected ? "text-accent-text" : "text-text-primary"
                 }`}
               >
                 {day.dayNumber}
               </span>
-              <div className="flex items-center gap-1 mt-0.5">
-                <span className={`text-[10px] font-medium ${isSelected ? "text-accent-text/90" : "text-text-tertiary"}`}>
+              <div className="flex items-center gap-1 leading-none">
+                <span className={`text-[9px] font-medium ${isSelected ? "text-accent-text/90" : "text-text-tertiary"}`}>
                   {day.monthShort}
                 </span>
                 {day.isToday && (
                   <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      isSelected ? "bg-accent-text" : "bg-primary-lime "
+                    className={`w-1 h-1 rounded-full ${
+                      isSelected ? "bg-accent-text" : "bg-primary-lime"
                     }`}
                     title="Live matchday"
                   />

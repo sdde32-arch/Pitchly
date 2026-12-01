@@ -57,6 +57,8 @@ import { ChatRoom } from './pages/ChatRoom';
 import { Invitations } from './pages/Invitations';
 import { TournamentHub } from './pages/tournament/TournamentHub';
 import { TournamentManager } from './pages/admin/TournamentManager';
+import { Terms } from './pages/Terms';
+import { Privacy } from './pages/Privacy';
 
 import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -251,7 +253,9 @@ const AnimatedRoutes: React.FC = () => {
       location.pathname === '/' ||
       location.pathname === '/auth' ||
       location.pathname === '/onboarding' ||
-      location.pathname === '/welcome-back';
+      location.pathname === '/welcome-back' ||
+      location.pathname === '/terms' ||
+      location.pathname === '/privacy';
 
     if (!isDetailOrCheckout && !isAuthOrOnboarding) {
       try {
@@ -272,6 +276,8 @@ const AnimatedRoutes: React.FC = () => {
         <Route path="/auth" element={<PageTransition><Auth /></PageTransition>} />
         
         {/* Public Routes (No Auth Required) */}
+        <Route path="/terms" element={<PageTransition><Terms /></PageTransition>} />
+        <Route path="/privacy" element={<PageTransition><Privacy /></PageTransition>} />
         <Route path="/install" element={<PageTransition><Install /></PageTransition>} />
         <Route path="/teams/join/:inviteCode" element={FEATURES.squads ? <PageTransition><JoinTeam /></PageTransition> : <UserHomeRedirect />} />
         <Route path="/teams/join" element={FEATURES.squads ? <PageTransition><JoinTeam /></PageTransition> : <UserHomeRedirect />} />

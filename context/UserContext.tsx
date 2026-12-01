@@ -1,16 +1,49 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
 import { USER_STATS, BADGES } from "../constants";
 import { auth, db } from "../lib/firebase";
 import {
   onAuthStateChanged,
   signOut as firebaseSignOut,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   GoogleAuthProvider,
   User,
 } from "firebase/auth";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
 import { userService } from "../services/userService";
 import { ADMIN_UID } from "../utils/admin";
+import { getAuthErrorMessage } from "../utils/authErrors";
+import { TERMS_VERSION } from "../constants/legal";
+
+const GOOGLE_REDIRECT_ROLE_KEY = "pitchly_google_redirect_role";
+const GOOGLE_REDIRECT_TERMS_KEY = "pitchly_google_redirect_terms";
+const SLOW_CONNECTION_TIMEOUT_MS = 10000;
+
+function isInAppBrowser(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  return /WhatsApp|Instagram|FBAN|FBAV|FB_IAB|FBIOS|BytedanceWebview|TikTok|musical_ly/i.test(ua);
+}
+
+function createFriendlyError(message: string, cause?: unknown): Error & { userMessage: string } {
+  const err = new Error(message) as Error & { userMessage: string; cause?: unknown };
+  err.userMessage = message;
+  if (cause !== undefined) {
+    err.cause = cause;
+  }
+  return err;
+}
+
+function isAdminRoleValue(role: unknown, uid?: string): boolean {
+  if (uid && uid === ADMIN_UID) return true;
+  return (
+    role === "admin" ||
+    role === "ADMIN" ||
+    role === "super_admin" ||
+    role === "SUPER_ADMIN"
+  );
+}
 
 export interface Badge {
   id: string;
@@ -56,6 +89,9 @@ export interface UserProfileData {
   chatReadBaselineAt?: string;
   avatarId?: string;
   createdAt?: string;
+  isVerified?: boolean;
+  termsAcceptedAt?: unknown;
+  termsVersion?: string;
 }
 
 export type UserRole =
@@ -68,10 +104,31 @@ export type UserRole =
   | "staff"
   | "super_admin";
 
+export interface CreateUserProfileInput {
+  user: User;
+  role: "PLAYER" | "OWNER";
+  fullName?: string;
+  phone?: string;
+  termsAccepted?: boolean;
+  termsVersion?: string;
+}
+
+export interface GoogleSignInResult {
+  user: User | null;
+  outcome: "signed_in" | "created" | "upgraded_to_owner" | "needs_role_choice" | "redirected" | "cancelled";
+}
+
 interface UserContextType {
   user: User | null;
   session: any;
   loading: boolean;
+  emailVerified: boolean;
+  isPasswordUser: boolean;
+  profileSlow: boolean;
+  profileError: string | null;
+  needsRoleChoice: boolean;
+  authNotice: string | null;
+  authError: string | null;
   role: UserRole;
   isAdmin: boolean;
   isSuperAdmin: boolean;
@@ -83,134 +140,502 @@ interface UserContextType {
   userProfile: UserProfileData | null;
   addXP: (amount: number) => void;
   updateProfile: (data: Partial<UserProfileData>) => Promise<void>;
+  beginSignup: (pendingRole?: "PLAYER" | "OWNER") => void;
+  endSignup: () => void;
+  createUserProfile: (input: CreateUserProfileInput) => Promise<UserProfileData>;
+  refreshEmailVerified: () => Promise<boolean>;
+  retryProfileLoad: () => void;
+  showAuthNotice: (message: string) => void;
+  clearAuthNotice: () => void;
+  clearAuthError: () => void;
   signOut: () => Promise<void>;
-  signInWithGoogle: (preferredRole?: "PLAYER" | "OWNER") => Promise<User>;
+  signInWithGoogle: (
+    preferredRole?: "PLAYER" | "OWNER",
+    options?: { termsAccepted?: boolean; termsVersion?: string }
+  ) => Promise<GoogleSignInResult>;
   switchRole: () => Promise<void>;
 }
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
 
+function buildProfileFromData(firebaseUser: User, data: Record<string, any>): UserProfileData {
+  const fallbackIndex = (firebaseUser.uid.charCodeAt(0) % 20) + 1;
+  const fallbackAvatarId = `avatar_${String(fallbackIndex).padStart(2, "0")}`;
+  const resolvedRole = (data.role || "PLAYER") as UserRole;
+  const isOwnerDoc = resolvedRole === "OWNER" || resolvedRole === "owner";
+
+  return {
+    id: firebaseUser.uid,
+    name:
+      data.name ||
+      firebaseUser.displayName ||
+      firebaseUser.email?.split("@")[0] ||
+      "Pitchly User",
+    email: data.email || firebaseUser.email || "",
+    phone: data.phone || "",
+    avatar: data.avatar || firebaseUser.photoURL || "",
+    bio: data.bio || (isOwnerDoc ? "Turf Business Owner" : "Ready to play."),
+    role: resolvedRole,
+    roles: Array.isArray(data.roles)
+      ? data.roles
+      : isOwnerDoc
+      ? ["PLAYER", "OWNER"]
+      : ["PLAYER"],
+    hasCompletedOnboarding:
+      typeof data.hasCompletedOnboarding === "boolean" ? data.hasCompletedOnboarding : undefined,
+    onboardingCompletedAt: data.onboardingCompletedAt,
+    onboarding: data.onboarding,
+    chatReadAt: data.chatReadAt,
+    chatReadBaselineAt: data.chatReadBaselineAt,
+    avatarId: data.avatarId || fallbackAvatarId,
+    createdAt: data.createdAt,
+    isVerified: data.isVerified === true,
+    termsAcceptedAt: data.termsAcceptedAt,
+    termsVersion: data.termsVersion,
+  };
+}
+
 export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [authEventReceived, setAuthEventReceived] = useState(false);
+  const [redirectResolved, setRedirectResolved] = useState(false);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileSlow, setProfileSlow] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [needsRoleChoice, setNeedsRoleChoice] = useState(false);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [profileRetryKey, setProfileRetryKey] = useState(0);
   const [userProfile, setUserProfile] = useState<UserProfileData | null>(null);
   const [stats, setStats] = useState<UserStats>(USER_STATS);
   const [badges, setBadges] = useState(BADGES);
 
-  useEffect(() => {
-    console.log('[Pitchly Boot] [UserContext] ⏳ Initializing Firebase onAuthStateChanged listener...');
-    // Failsafe timer: ensures auth loading NEVER hangs or freezes the app permanently
-    const safetyTimer = setTimeout(() => {
-      console.warn('[Pitchly Boot] [UserContext] ⏱️ Auth loading safety timer expired (1.5s) — unlocking app for guest/visitor flow');
-      setLoading(false);
-    }, 1500);
+  // In-memory signup/redirect guards so onSnapshot never races with active registration
+  const signupInFlightRef = useRef(false);
+  const pendingRoleRef = useRef<"PLAYER" | "OWNER" | null>(null);
+  const redirectCheckInFlightRef = useRef(true);
+  const snapshotStatusRef = useRef<"pending" | "exists" | "missing">("pending");
+  const profileUnsubRef = useRef<(() => void) | null>(null);
 
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      console.log('[Pitchly Boot] [UserContext] 👤 onAuthStateChanged emitted:', firebaseUser ? `User(${firebaseUser.uid})` : 'No active session (Guest)');
-      setUser(firebaseUser);
-      if (firebaseUser) {
-        try { localStorage.removeItem("pitchly_is_guest"); } catch (e) {}
+  const beginSignup = useCallback((pendingRole?: "PLAYER" | "OWNER") => {
+    signupInFlightRef.current = true;
+    pendingRoleRef.current = pendingRole ?? null;
+    setNeedsRoleChoice(false);
+    setAuthError(null);
+  }, []);
+
+  const endSignup = useCallback(() => {
+    signupInFlightRef.current = false;
+    pendingRoleRef.current = null;
+  }, []);
+
+  const showAuthNotice = useCallback((message: string) => setAuthNotice(message), []);
+  const clearAuthNotice = useCallback(() => setAuthNotice(null), []);
+  const clearAuthError = useCallback(() => setAuthError(null), []);
+
+  const refreshEmailVerified = useCallback(async (): Promise<boolean> => {
+    const current = auth.currentUser;
+    if (!current) {
+      setEmailVerified(false);
+      return false;
+    }
+    await current.reload();
+    const verified = Boolean(auth.currentUser?.emailVerified);
+    setEmailVerified(verified);
+    return verified;
+  }, []);
+
+  const retryProfileLoad = useCallback(() => {
+    setProfileSlow(false);
+    setProfileError(null);
+    setProfileRetryKey((k) => k + 1);
+  }, []);
+
+  // Single shared profile creator used by both Email signup and Google signup/role-choice
+  const createUserProfile = useCallback(
+    async ({
+      user: firebaseUser,
+      role,
+      fullName,
+      phone,
+      termsAccepted,
+      termsVersion,
+    }: CreateUserProfileInput): Promise<UserProfileData> => {
+      const assignedRole: "PLAYER" | "OWNER" = role === "OWNER" ? "OWNER" : "PLAYER";
+      const isOwnerRole = assignedRole === "OWNER";
+      const resolvedName =
+        (fullName && fullName.trim()) ||
+        firebaseUser.displayName ||
+        firebaseUser.email?.split("@")[0] ||
+        "Pitchly User";
+      const resolvedPhone = (phone && phone.trim()) || firebaseUser.phoneNumber || "";
+      const avatarIndex = (firebaseUser.uid.charCodeAt(0) % 20) + 1;
+      const avatarId = `avatar_${String(avatarIndex).padStart(2, "0")}`;
+      const hasTermsConsent = Boolean(termsAccepted);
+      const resolvedTermsVersion = termsVersion || TERMS_VERSION;
+
+      const newProfile: UserProfileData = {
+        id: firebaseUser.uid,
+        name: resolvedName,
+        email: firebaseUser.email || "",
+        phone: resolvedPhone,
+        avatar: firebaseUser.photoURL || "",
+        avatarId,
+        bio: isOwnerRole ? "Turf Business Owner" : "Ready to play.",
+        role: assignedRole,
+        roles: isOwnerRole ? ["PLAYER", "OWNER"] : ["PLAYER"],
+        hasCompletedOnboarding: false,
+        createdAt: new Date().toISOString(),
+        ...(hasTermsConsent ? { termsVersion: resolvedTermsVersion } : {}),
+      };
+
+      const firestorePayload = hasTermsConsent
+        ? {
+            ...newProfile,
+            termsAcceptedAt: serverTimestamp(),
+            termsVersion: resolvedTermsVersion,
+          }
+        : newProfile;
+
+      const docRef = doc(db, "users", firebaseUser.uid);
+      let lastError: unknown = null;
+
+      // Attempt write and retry once on transient network/Firestore errors
+      for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const docRef = doc(db, "users", firebaseUser.uid);
-          const snap = await getDoc(docRef);
-          if (snap.exists()) {
-            try { localStorage.removeItem("pitchly_pending_role"); } catch (e) {}
-            const data = snap.data();
-            
-            // Deterministic default avatar selection so every existing account gets a diverse selection instantly
-            const fallbackIndex = (firebaseUser.uid.charCodeAt(0) % 20) + 1;
-            const fallbackAvatarId = `avatar_${String(fallbackIndex).padStart(2, "0")}`;
+          await setDoc(docRef, firestorePayload, { merge: true });
+          lastError = null;
+          break;
+        } catch (err) {
+          lastError = err;
+          if (attempt === 0) {
+            await new Promise((resolve) => setTimeout(resolve, 400));
+          }
+        }
+      }
 
-            let profile: UserProfileData = {
-              id: firebaseUser.uid,
-              name:
-                data.name ||
-                firebaseUser.displayName ||
-                firebaseUser.email?.split("@")[0] ||
-                "Pitchly User",
-              email: data.email || firebaseUser.email || "",
-              phone: data.phone || "",
-              avatar:
-                data.avatar ||
-                firebaseUser.photoURL ||
-                `https://ui-avatars.com/api/?name=${encodeURIComponent(data.name || firebaseUser.displayName || "Player")}&background=22C55E&color=fff&bold=true`,
-              bio: data.bio || "Ready to play.",
-              role: data.role || "PLAYER",
-              roles: data.roles || ["PLAYER", "OWNER"],
-              hasCompletedOnboarding: typeof data.hasCompletedOnboarding === "boolean" ? data.hasCompletedOnboarding : undefined,
-              onboardingCompletedAt: data.onboardingCompletedAt,
-              onboarding: data.onboarding,
-              chatReadAt: data.chatReadAt,
-              chatReadBaselineAt: data.chatReadBaselineAt,
-              avatarId: data.avatarId || fallbackAvatarId,
-            };
-            setUserProfile(profile);
-            try {
-              localStorage.setItem("pitchly_last_user", JSON.stringify(profile));
-            } catch (e) {}
+      if (lastError) {
+        console.error("Failed to create user profile in Firestore after retry:", lastError);
+        throw createFriendlyError(
+          "We could not save your profile right now. Please check your connection and try again.",
+          lastError
+        );
+      }
 
-            if (profile.name) {
-              userService.syncPublicProfile(firebaseUser.uid, {
+      snapshotStatusRef.current = "exists";
+      setUserProfile(newProfile);
+      setNeedsRoleChoice(false);
+      setProfileLoading(false);
+      setProfileError(null);
+      setProfileSlow(false);
+
+      try {
+        localStorage.setItem("pitchly_last_user", JSON.stringify(newProfile));
+      } catch {}
+
+      userService
+        .syncPublicProfile(firebaseUser.uid, {
+          name: newProfile.name,
+          avatar: newProfile.avatar,
+          avatarId: newProfile.avatarId,
+        })
+        .catch(console.warn);
+
+      return newProfile;
+    },
+    []
+  );
+
+  // Shared post-Google-auth profile resolution (used by both popup and redirect flows)
+  const finalizeGoogleUser = useCallback(
+    async (
+      firebaseUser: User,
+      preferredRole?: "PLAYER" | "OWNER",
+      options?: { termsAccepted?: boolean; termsVersion?: string }
+    ): Promise<GoogleSignInResult> => {
+      const docRef = doc(db, "users", firebaseUser.uid);
+      let snap;
+      try {
+        snap = await getDoc(docRef);
+      } catch (err) {
+        console.error("Error reading user profile after Google sign-in:", err);
+        throw createFriendlyError(
+          "Signed in with Google, but we couldn't load your profile. Please check your connection and try again.",
+          err
+        );
+      }
+
+      if (!snap.exists()) {
+        if (!preferredRole || !options?.termsAccepted) {
+          snapshotStatusRef.current = "missing";
+          setNeedsRoleChoice(true);
+          setProfileLoading(false);
+          setProfileError(null);
+          setProfileSlow(false);
+          return { user: firebaseUser, outcome: "needs_role_choice" };
+        }
+
+        await createUserProfile({
+          user: firebaseUser,
+          role: preferredRole,
+          termsAccepted: true,
+          termsVersion: options.termsVersion || TERMS_VERSION,
+        });
+        return { user: firebaseUser, outcome: "created" };
+      }
+
+      const data = snap.data() || {};
+      const existingProfile = buildProfileFromData(firebaseUser, data);
+      const existingIsAdmin = isAdminRoleValue(data.role, firebaseUser.uid);
+      const existingHasOwner =
+        data.role === "OWNER" ||
+        data.role === "owner" ||
+        (Array.isArray(data.roles) && data.roles.includes("OWNER"));
+
+      if (preferredRole === "OWNER" && !existingIsAdmin && (!existingHasOwner || existingProfile.role !== "OWNER")) {
+        try {
+          await setDoc(
+            docRef,
+            { roles: ["PLAYER", "OWNER"], role: "OWNER" },
+            { merge: true }
+          );
+        } catch (err) {
+          console.error("Failed to upgrade Google player account to owner:", err);
+          throw createFriendlyError(
+            "We signed you in, but couldn't upgrade your account to Pitch Owner. Please try again or upgrade in Settings.",
+            err
+          );
+        }
+
+        const upgradedProfile: UserProfileData = {
+          ...existingProfile,
+          role: "OWNER",
+          roles: ["PLAYER", "OWNER"],
+        };
+        snapshotStatusRef.current = "exists";
+        setUserProfile(upgradedProfile);
+        setNeedsRoleChoice(false);
+        setProfileLoading(false);
+        setAuthNotice("Your account has been upgraded to Pitch Owner.");
+        try {
+          localStorage.setItem("pitchly_last_user", JSON.stringify(upgradedProfile));
+        } catch {}
+        return { user: firebaseUser, outcome: "upgraded_to_owner" };
+      }
+
+      snapshotStatusRef.current = "exists";
+      setUserProfile(existingProfile);
+      setNeedsRoleChoice(false);
+      setProfileLoading(false);
+      try {
+        localStorage.setItem("pitchly_last_user", JSON.stringify(existingProfile));
+      } catch {}
+      return { user: firebaseUser, outcome: "signed_in" };
+    },
+    [createUserProfile]
+  );
+
+  // 1. Auth state listener + Google redirect result handler on app load
+  useEffect(() => {
+    let active = true;
+    redirectCheckInFlightRef.current = true;
+
+    const handleRedirectOnLoad = async () => {
+      let savedRole: string | null = null;
+      let savedTermsVersion: string | null = null;
+      try {
+        savedRole = sessionStorage.getItem(GOOGLE_REDIRECT_ROLE_KEY);
+        savedTermsVersion = sessionStorage.getItem(GOOGLE_REDIRECT_TERMS_KEY);
+      } catch {}
+
+      try {
+        const result = await getRedirectResult(auth);
+        if (!active) return;
+
+        if (result?.user) {
+          try {
+            sessionStorage.removeItem(GOOGLE_REDIRECT_ROLE_KEY);
+            sessionStorage.removeItem(GOOGLE_REDIRECT_TERMS_KEY);
+          } catch {}
+          const preferredRole: "PLAYER" | "OWNER" | undefined =
+            savedRole === "OWNER" || savedRole === "PLAYER" ? savedRole : undefined;
+
+          try {
+            await finalizeGoogleUser(result.user, preferredRole, {
+              termsAccepted: Boolean(savedTermsVersion),
+              termsVersion: savedTermsVersion || undefined,
+            });
+          } catch (err: any) {
+            if (!active) return;
+            const msg =
+              err?.userMessage ||
+              "We couldn't finish setting up your Google account. Please try again.";
+            setAuthError(msg);
+          }
+        } else if (savedRole || savedTermsVersion) {
+          try {
+            sessionStorage.removeItem(GOOGLE_REDIRECT_ROLE_KEY);
+            sessionStorage.removeItem(GOOGLE_REDIRECT_TERMS_KEY);
+          } catch {}
+        }
+      } catch (err: any) {
+        if (!active) return;
+        try {
+          sessionStorage.removeItem(GOOGLE_REDIRECT_ROLE_KEY);
+          sessionStorage.removeItem(GOOGLE_REDIRECT_TERMS_KEY);
+        } catch {}
+        const friendly = getAuthErrorMessage(err);
+        if (friendly) {
+          setAuthError(friendly);
+        }
+      } finally {
+        redirectCheckInFlightRef.current = false;
+        if (active) {
+          setRedirectResolved(true);
+        }
+      }
+    };
+
+    handleRedirectOnLoad();
+
+    const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
+      if (!active) return;
+      setUser(firebaseUser);
+      setEmailVerified(Boolean(firebaseUser?.emailVerified));
+      setAuthEventReceived(true);
+
+      if (firebaseUser) {
+        try {
+          localStorage.removeItem("pitchly_is_guest");
+        } catch {}
+      } else {
+        if (profileUnsubRef.current) {
+          profileUnsubRef.current();
+          profileUnsubRef.current = null;
+        }
+        snapshotStatusRef.current = "pending";
+        setUserProfile(null);
+        setNeedsRoleChoice(false);
+        setProfileLoading(false);
+        setProfileError(null);
+        setProfileSlow(false);
+      }
+    });
+
+    return () => {
+      active = false;
+      unsubscribeAuth();
+      if (profileUnsubRef.current) {
+        profileUnsubRef.current();
+        profileUnsubRef.current = null;
+      }
+    };
+  }, [finalizeGoogleUser]);
+
+  // 2. Real-time Firestore profile subscription via onSnapshot
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+
+    snapshotStatusRef.current = "pending";
+    setProfileLoading(true);
+    setProfileError(null);
+    setProfileSlow(false);
+
+    const docRef = doc(db, "users", user.uid);
+    const unsubscribeProfile = onSnapshot(
+      docRef,
+      (snap) => {
+        if (snap.exists()) {
+          snapshotStatusRef.current = "exists";
+          const profile = buildProfileFromData(user, snap.data() || {});
+          setUserProfile(profile);
+          setNeedsRoleChoice(false);
+          setProfileLoading(false);
+          setProfileError(null);
+          setProfileSlow(false);
+
+          try {
+            localStorage.setItem("pitchly_last_user", JSON.stringify(profile));
+          } catch {}
+
+          if (profile.name) {
+            userService
+              .syncPublicProfile(user.uid, {
                 name: profile.name,
                 avatar: profile.avatar,
                 avatarId: profile.avatarId,
-              }).catch(console.warn);
-            }
-          } else {
-            let pendingRole: UserRole | null = null;
-            let pendingName: string | null = null;
-            let pendingPhone: string | null = null;
-            try {
-              pendingRole = localStorage.getItem("pitchly_pending_role") as UserRole | null;
-              pendingName = localStorage.getItem("pitchly_pending_name");
-              pendingPhone = localStorage.getItem("pitchly_pending_phone");
-            } catch (e) {}
-            const isOwnerRole = pendingRole === "OWNER" || pendingRole === "owner";
-            const defaultAvatar = isOwnerRole 
-              ? `https://ui-avatars.com/api/?name=${encodeURIComponent(pendingName || firebaseUser.email?.split("@")[0] || "Owner")}&background=22C55E&color=fff&bold=true`
-              : `https://ui-avatars.com/api/?name=${encodeURIComponent(pendingName || firebaseUser.email?.split("@")[0] || "Player")}&background=22C55E&color=fff&bold=true`;
-
-            // Randomly assign one of the 20 bubble-head avatars for a delightful new user experience!
-            const randomAvatarIndex = Math.floor(Math.random() * 20) + 1;
-            const randomAvatarId = `avatar_${String(randomAvatarIndex).padStart(2, "0")}`;
-
-            let newProfile: UserProfileData = {
-              id: firebaseUser.uid,
-              name: pendingName ||
-                firebaseUser.displayName ||
-                firebaseUser.email?.split("@")[0] ||
-                "Pitchly User",
-              email: firebaseUser.email || "",
-              phone: pendingPhone || "",
-              avatar: firebaseUser.photoURL || defaultAvatar,
-              avatarId: randomAvatarId,
-              bio: isOwnerRole ? "Turf Business Owner" : "Ready to play.",
-              role: pendingRole || "PLAYER",
-              roles: isOwnerRole ? ["OWNER", "PLAYER"] : ["PLAYER"],
-              hasCompletedOnboarding: false,
-            };
-            await setDoc(docRef, newProfile, { merge: true });
-            setUserProfile(newProfile);
-            try {
-              localStorage.setItem("pitchly_last_user", JSON.stringify(newProfile));
-            } catch (e) {}
+              })
+              .catch(console.warn);
           }
-        } catch (err) {
-          console.warn("Profile fetch error:", err);
+        } else {
+          snapshotStatusRef.current = "missing";
+          // Do not create a conflicting doc or prompt while signup or redirect check is in flight
+          if (signupInFlightRef.current || redirectCheckInFlightRef.current) {
+            return;
+          }
+          setUserProfile(null);
+          setNeedsRoleChoice(true);
+          setProfileLoading(false);
+          setProfileError(null);
+          setProfileSlow(false);
         }
-      } else {
-        setUserProfile(null);
+      },
+      (err) => {
+        console.error("Firestore profile listener error:", err);
+        setProfileError("Connection is slow or offline. We couldn't load your profile.");
+        // Keep loading true so role guards show retry UI instead of redirecting as logged-out/non-owner
+        setProfileLoading(true);
       }
-      clearTimeout(safetyTimer);
-      setLoading(false);
-    });
+    );
+
+    profileUnsubRef.current = unsubscribeProfile;
+
     return () => {
-      clearTimeout(safetyTimer);
-      unsubscribe();
+      unsubscribeProfile();
+      if (profileUnsubRef.current === unsubscribeProfile) {
+        profileUnsubRef.current = null;
+      }
     };
-  }, []);
+  }, [user, profileRetryKey]);
+
+  // 3. Once redirect check finishes, if snapshot already reported doc missing and no signup is in flight, prompt role choice
+  useEffect(() => {
+    if (
+      redirectResolved &&
+      user &&
+      !userProfile &&
+      snapshotStatusRef.current === "missing" &&
+      !signupInFlightRef.current
+    ) {
+      setNeedsRoleChoice(true);
+      setProfileLoading(false);
+    }
+  }, [redirectResolved, user, userProfile]);
+
+  const loading =
+    !authEventReceived ||
+    !redirectResolved ||
+    profileLoading ||
+    (Boolean(user) && !userProfile && !needsRoleChoice);
+
+  // 4. 10-second slow-connection failsafe: surfaces retry UI without forcing loading=false
+  useEffect(() => {
+    if (!loading) {
+      setProfileSlow(false);
+      return;
+    }
+
+    const slowTimer = setTimeout(() => {
+      setProfileSlow(true);
+    }, SLOW_CONNECTION_TIMEOUT_MS);
+
+    return () => clearTimeout(slowTimer);
+  }, [loading, profileRetryKey]);
 
   const updateProfile = async (data: Partial<UserProfileData>) => {
     // 1. Sanitize input to prevent privilege escalation or tampering
@@ -218,6 +643,7 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
     delete sanitizedData.isAdmin;
     delete sanitizedData.isSuperAdmin;
     delete sanitizedData.permissions;
+    delete sanitizedData.isVerified;
 
     // 2. Persist to Firestore first and await confirmation before mutating React state
     if (user) {
@@ -225,11 +651,13 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
       await setDoc(docRef, sanitizedData, { merge: true });
 
       if (sanitizedData.name || sanitizedData.avatar || sanitizedData.avatarId) {
-        userService.syncPublicProfile(user.uid, {
-          name: sanitizedData.name || userProfile?.name,
-          avatar: sanitizedData.avatar || userProfile?.avatar,
-          avatarId: sanitizedData.avatarId || userProfile?.avatarId,
-        }).catch(console.warn);
+        userService
+          .syncPublicProfile(user.uid, {
+            name: sanitizedData.name || userProfile?.name,
+            avatar: sanitizedData.avatar || userProfile?.avatar,
+            avatarId: sanitizedData.avatarId || userProfile?.avatarId,
+          })
+          .catch(console.warn);
       }
     }
 
@@ -245,7 +673,7 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
       };
       try {
         localStorage.setItem("pitchly_last_user", JSON.stringify(updated));
-      } catch (e) {}
+      } catch {}
       return updated;
     });
   };
@@ -293,65 +721,93 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
     });
   };
 
-  const signInWithGoogle = async (preferredRole?: "PLAYER" | "OWNER"): Promise<User> => {
+  const startGoogleRedirect = async (
+    provider: GoogleAuthProvider,
+    preferredRole?: "PLAYER" | "OWNER",
+    options?: { termsAccepted?: boolean; termsVersion?: string }
+  ): Promise<GoogleSignInResult> => {
+    try {
+      sessionStorage.setItem(GOOGLE_REDIRECT_ROLE_KEY, preferredRole ?? "PROMPT");
+      if (options?.termsAccepted) {
+        sessionStorage.setItem(GOOGLE_REDIRECT_TERMS_KEY, options.termsVersion || TERMS_VERSION);
+      } else {
+        sessionStorage.removeItem(GOOGLE_REDIRECT_TERMS_KEY);
+      }
+    } catch {}
+    await signInWithRedirect(auth, provider);
+    return { user: null, outcome: "redirected" };
+  };
+
+  const signInWithGoogle = async (
+    preferredRole?: "PLAYER" | "OWNER",
+    options?: { termsAccepted?: boolean; termsVersion?: string }
+  ): Promise<GoogleSignInResult> => {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
-    
-    if (preferredRole) {
-      localStorage.setItem("pitchly_pending_role", preferredRole);
+
+    setAuthError(null);
+    setAuthNotice(null);
+
+    if (isInAppBrowser()) {
+      return startGoogleRedirect(provider, preferredRole, options);
     }
-    
-    const result = await signInWithPopup(auth, provider);
-    const firebaseUser = result.user;
-    
+
+    beginSignup(preferredRole);
     try {
-      const docRef = doc(db, "users", firebaseUser.uid);
-      const snap = await getDoc(docRef);
-      
-      if (!snap.exists()) {
-        const assignedRole = preferredRole || (localStorage.getItem("pitchly_pending_role") as UserRole) || "PLAYER";
-        const isOwnerRole = assignedRole === "OWNER" || assignedRole === "owner";
-        const randomAvatarIndex = (firebaseUser.uid.charCodeAt(0) % 20) + 1;
-        const randomAvatarId = `avatar_${String(randomAvatarIndex).padStart(2, "0")}`;
-        
-        const newProfile: UserProfileData = {
-          id: firebaseUser.uid,
-          name: firebaseUser.displayName || firebaseUser.email?.split("@")[0] || "Pitchly User",
-          email: firebaseUser.email || "",
-          phone: firebaseUser.phoneNumber || "",
-          avatar:
-            firebaseUser.photoURL ||
-            `https://ui-avatars.com/api/?name=${encodeURIComponent(firebaseUser.displayName || "Player")}&background=22C55E&color=fff&bold=true`,
-          avatarId: randomAvatarId,
-          bio: isOwnerRole ? "Turf Business Owner" : "Ready to play on Pitchly.",
-          role: assignedRole,
-          roles: isOwnerRole ? ["OWNER", "PLAYER"] : ["PLAYER"],
-          hasCompletedOnboarding: false,
-          createdAt: new Date().toISOString(),
-        };
-        
-        await setDoc(docRef, newProfile, { merge: true });
-        setUserProfile(newProfile);
-        try { localStorage.setItem("pitchly_last_user", JSON.stringify(newProfile)); } catch (e) {}
+      let result;
+      try {
+        result = await signInWithPopup(auth, provider);
+      } catch (popupErr: any) {
+        const code =
+          popupErr && typeof popupErr === "object" && typeof popupErr.code === "string"
+            ? popupErr.code
+            : "";
+        if (code === "auth/popup-blocked") {
+          return await startGoogleRedirect(provider, preferredRole, options);
+        }
+        if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+          return { user: null, outcome: "cancelled" };
+        }
+        throw popupErr;
       }
-    } catch (e) {
-      console.warn("Error setting up Google user profile doc:", e);
+
+      return await finalizeGoogleUser(result.user, preferredRole, options);
     } finally {
-      try { localStorage.removeItem("pitchly_pending_role"); } catch (e) {}
+      endSignup();
     }
-    
-    return firebaseUser;
   };
 
   const signOut = async () => {
+    if (profileUnsubRef.current) {
+      profileUnsubRef.current();
+      profileUnsubRef.current = null;
+    }
     try {
       await firebaseSignOut(auth);
     } catch (e) {
       console.warn("Firebase signout error:", e);
     }
-    try { localStorage.removeItem("pitchly_is_guest"); } catch (e) {}
-    try { localStorage.removeItem("pitchly_last_user"); } catch (e) {}
+    try {
+      localStorage.removeItem("pitchly_is_guest");
+    } catch {}
+    try {
+      localStorage.removeItem("pitchly_last_user");
+    } catch {}
+    try {
+      sessionStorage.removeItem(GOOGLE_REDIRECT_ROLE_KEY);
+      sessionStorage.removeItem(GOOGLE_REDIRECT_TERMS_KEY);
+    } catch {}
+    snapshotStatusRef.current = "pending";
+    signupInFlightRef.current = false;
+    pendingRoleRef.current = null;
+    setNeedsRoleChoice(false);
+    setProfileLoading(false);
+    setProfileError(null);
+    setProfileSlow(false);
+    setAuthNotice(null);
+    setAuthError(null);
     setUserProfile(null);
+    setEmailVerified(false);
     setUser(null);
   };
 
@@ -372,6 +828,9 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
     (userProfile?.role === "player" ||
       userProfile?.role === "PLAYER" ||
       userProfile?.role === undefined);
+  const isPasswordUser = Boolean(
+    user?.providerData?.some((provider) => provider.providerId === "password")
+  );
 
   return (
     <UserContext.Provider
@@ -379,6 +838,13 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
         user,
         session: null,
         loading,
+        emailVerified,
+        isPasswordUser,
+        profileSlow,
+        profileError,
+        needsRoleChoice,
+        authNotice,
+        authError,
         role: userProfile?.role || "PLAYER",
         isAdmin,
         isSuperAdmin,
@@ -390,6 +856,14 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
         addXP,
         userProfile,
         updateProfile,
+        beginSignup,
+        endSignup,
+        createUserProfile,
+        refreshEmailVerified,
+        retryProfileLoad,
+        showAuthNotice,
+        clearAuthNotice,
+        clearAuthError,
         signOut,
         signInWithGoogle,
         switchRole,

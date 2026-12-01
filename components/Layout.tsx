@@ -37,6 +37,7 @@ import { RoleOnboarding } from "./onboarding/RoleOnboarding";
 import { Logo } from "./Logo";
 import { UpcomingMatchesBell } from "./UpcomingMatchesBell";
 import { PWAInstallButton } from "./PWAInstallButton";
+import { EmailVerificationBanner } from "./EmailVerificationBanner";
 import { collection, query, where, onSnapshot, doc, setDoc, updateDoc } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "../lib/firebase";
 import { slotAlertService } from "../services/slotAlertService";
@@ -100,6 +101,10 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
   React.useEffect(() => {
     activeSubsRef.current = activeSubs;
   }, [activeSubs]);
+
+  React.useEffect(() => {
+    setAvatarError(false);
+  }, [userProfile?.avatar]);
 
   // 1. Listen to active, pending slot alert subscriptions for the current user
   React.useEffect(() => {
@@ -602,6 +607,8 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
                       className="w-full h-full object-cover"
                       onError={() => setAvatarError(true)}
                     />
+                  ) : userProfile?.avatarId ? (
+                    <PlayerAvatar id={userProfile.avatarId} className="w-full h-full" />
                   ) : (
                     <User size={16} />
                   )}
@@ -611,7 +618,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
                     {userProfile?.name || user?.displayName || (isOwner ? "Pitch Owner" : "Footballer")}
                   </p>
                   <p className="text-[10px] text-nav-text-muted truncate">
-                    {user?.email || "verified account"}
+                    {user?.email || userProfile?.email || "Pitchly account"}
                   </p>
                 </div>
               </div>
@@ -679,6 +686,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
             </div>
           </header>
         )}
+        <EmailVerificationBanner variant="banner" />
         {slotNotifs.length > 0 && (
           <div className="bg-[#FACC15]/10 border-b border-[#FACC15]/30 text-text-primary px-4 py-3 flex flex-col sm:flex-row justify-between items-center sm:items-center gap-3 animate-fadeIn z-50">
             <div className="flex gap-3 items-center">
