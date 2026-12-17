@@ -304,7 +304,7 @@ export const OwnerOverview: React.FC = () => {
               </div>
 
               <h1 id="onboarding-hero-title" className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-text-primary tracking-tight leading-tight">
-                Welcome to Pitchly for owners
+                Welcome to Pitchly for Pitch Managers
               </h1>
 
               <p className="text-sm sm:text-base text-text-secondary leading-relaxed">
@@ -501,7 +501,7 @@ export const OwnerOverview: React.FC = () => {
               className="min-h-[44px] px-4 py-2 rounded-xl bg-surface-raised hover:bg-border-subtle text-text-primary border border-border-subtle text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <HelpCircle size={13} />
-              <span>Owner FAQ</span>
+              <span>Manager FAQ</span>
             </button>
           </div>
         </div>
@@ -568,7 +568,7 @@ export const OwnerOverview: React.FC = () => {
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#38BDF8]/10 text-[#38BDF8] border border-[#38BDF8]/30 uppercase tracking-wider">
-              Pitch Owner Hub
+              Pitch Manager Hub
             </span>
             <span className="inline-flex items-center gap-1 text-[11px] text-[#22C55E] font-semibold">
               <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] animate-pulse"></span>

@@ -165,7 +165,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   return (
     <nav
       id="app-bottom-nav"
-      aria-label={isOwner ? "Owner mobile navigation" : "Primary mobile navigation"}
+      aria-label={isOwner ? "Manager mobile navigation" : "Primary mobile navigation"}
       className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-nav-bg-glass backdrop-blur-xl border-t border-nav-border shadow-[0_-8px_28px_rgba(0,0,0,0.22)] pb-[env(safe-area-inset-bottom)]"
     >
       <div
@@ -235,8 +235,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             type="button"
             aria-label={
               unreadCount > 0 && !showOwnerMoreMenu
-                ? "More owner options, unread messages"
-                : "More owner options"
+                ? "More manager options, unread messages"
+                : "More manager options"
             }
             aria-expanded={showOwnerMoreMenu}
             aria-haspopup="dialog"

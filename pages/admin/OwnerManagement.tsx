@@ -121,7 +121,7 @@ export const OwnerManagement: React.FC = () => {
       if (selectedOwner?.id === userId) {
         setSelectedOwner({ ...selectedOwner, status: newStatus });
       }
-      showToast("success", `Owner status changed to ${newStatus}.`);
+      showToast("success", `Pitch Manager status changed to ${newStatus}.`);
     } catch (error) {
       showToast("error", "Failed to update status");
     } finally {
@@ -141,7 +141,7 @@ export const OwnerManagement: React.FC = () => {
       if (selectedOwner?.id === userId) {
         setSelectedOwner({ ...selectedOwner, isVerified: !currentVerified });
       }
-      showToast("success", !currentVerified ? "Owner certified & verified." : "Verification revoked.");
+      showToast("success", !currentVerified ? "Pitch Manager certified & verified." : "Verification revoked.");
     } catch (error) {
       showToast("error", "Failed to toggle verification");
     } finally {
@@ -150,7 +150,7 @@ export const OwnerManagement: React.FC = () => {
   };
 
   const handleExportCSV = () => {
-    const headers = ["ID,BusinessName,OwnerName,Email,Phone,Status,Verified,CreatedAt"];
+    const headers = ["ID,BusinessName,ManagerName,Email,Phone,Status,Verified,CreatedAt"];
     const rows = filteredOwners.map((o) =>
       [
         `"${o.id || ""}"`,
@@ -167,7 +167,7 @@ export const OwnerManagement: React.FC = () => {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `pitchly-owners-${new Date().toISOString().split("T")[0]}.csv`);
+    link.setAttribute("download", `pitchly-managers-${new Date().toISOString().split("T")[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -185,11 +185,11 @@ export const OwnerManagement: React.FC = () => {
               Facility Partners
             </span>
             <span className="text-xs text-text-tertiary font-medium">
-              Turf Owners &amp; Business Operators
+              Pitch Managers &amp; Facility Operators
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight">
-            Pitch Owners
+            Pitch Managers
           </h1>
           <p className="text-xs text-text-secondary font-medium">
             Monitor registered facility businesses, staff members, payout details, and operational status.
@@ -215,7 +215,7 @@ export const OwnerManagement: React.FC = () => {
             />
             <input
               type="text"
-              placeholder="Search by business name, owner, phone, email..."
+              placeholder="Search by business name, manager, phone, email..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-surface-raised border border-border-subtle rounded-xl pl-10 pr-4 py-2.5 text-xs text-text-primary font-semibold outline-none focus:border-[#A78BFA] transition-colors"
@@ -242,7 +242,7 @@ export const OwnerManagement: React.FC = () => {
       ) : filteredOwners.length === 0 ? (
         <div className="bg-surface-card rounded-2xl p-12 text-center border border-border-subtle max-w-lg mx-auto">
           <Building size={40} className="text-text-tertiary mx-auto mb-3 opacity-60" />
-          <h2 className="text-base font-bold text-text-primary mb-1">No owners found</h2>
+          <h2 className="text-base font-bold text-text-primary mb-1">No pitch managers found</h2>
           <p className="text-xs text-text-secondary">
             Adjust your search query or status filter.
           </p>

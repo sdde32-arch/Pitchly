@@ -217,7 +217,7 @@ export const BusinessSettings: React.FC = () => {
                 type="email"
                 value={formData.contactEmail}
                 onChange={(e) => handleChange("contactEmail", e.target.value)}
-                placeholder="owner@sportscomplex.ug"
+                placeholder="manager@sportscomplex.ug"
                 className="bg-transparent w-full text-base font-bold outline-none text-text-primary placeholder:text-text-tertiary"
               />
             </div>

@@ -112,7 +112,7 @@ export const ChatList: React.FC = () => {
               description={
                 FEATURES.squads
                   ? "Your inbox is empty. Search for teams or view other player profiles to initiate a chat!"
-                  : "Your inbox is empty. Message a pitch owner from any pitch or booking to ask about availability and payments."
+                  : "Your inbox is empty. Message a Pitch Manager from any pitch or booking to ask about availability and payments."
               }
               actionText={FEATURES.squads ? "Explore Teams" : "Browse pitches"}
               onAction={() => navigate(FEATURES.squads ? "/teams" : "/home")}

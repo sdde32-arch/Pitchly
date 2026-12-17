@@ -105,7 +105,7 @@ export const OwnerGuide: React.FC = () => {
   return (
     <section
       role="region"
-      aria-label="Owner guide"
+      aria-label="Manager guide"
       className="w-full max-w-3xl mx-auto space-y-4 font-sans"
     >
       {/* Intro Card */}

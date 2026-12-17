@@ -171,7 +171,7 @@ export const OwnerInbox: React.FC = () => {
     setNewMessageText("");
 
     const senderId = user.uid;
-    const senderName = userProfile?.name || user.displayName || "Pitch Owner";
+    const senderName = userProfile?.name || user.displayName || "Pitch Manager";
     const senderAvatar = userProfile?.avatar || user.photoURL || undefined;
     const nowIso = new Date().toISOString();
 

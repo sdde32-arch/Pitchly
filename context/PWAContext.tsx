@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { isNativePlatform } from '../utils/nativeBridge';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -24,10 +25,10 @@ export const PWAProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [showIOSGuide, setShowIOSGuide] = useState<boolean>(false);
 
   useEffect(() => {
-    // Safely detect standalone display mode (already installed on homescreen)
-    let isStandalone = false;
+    // Safely detect standalone display mode (already installed on homescreen or packaged via Capacitor)
+    let isStandalone = isNativePlatform();
     try {
-      if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      if (!isStandalone && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
         isStandalone = window.matchMedia('(display-mode: standalone)').matches;
       }
       if (!isStandalone && typeof window !== 'undefined') {

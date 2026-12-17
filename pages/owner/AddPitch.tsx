@@ -137,7 +137,7 @@ export const AddPitch: React.FC = () => {
 
     // Rules & Policies
     footwearPolicy: 'Turf trainers (TF) or Multi-ground boots (AG/MG). Metal studs strictly prohibited.',
-    cancellationPolicy: 'Unpaid bookings can be cancelled in My Bookings. To change or cancel a confirmed booking, contact the pitch owner.',
+    cancellationPolicy: 'Unpaid bookings can be cancelled in My Bookings. To change or cancel a confirmed booking, contact the Pitch Manager.',
     rules: [
       'Arrive 10 minutes before your reserved kickoff time',
       'No smoking or alcohol on the artificial playing surface',
@@ -224,7 +224,7 @@ export const AddPitch: React.FC = () => {
               paymentAccountName: pitch.paymentAccountName || '',
               amenities: pitch.amenities || [],
               footwearPolicy: pitch.footwearPolicy || 'Turf trainers (TF) or Multi-ground boots (AG/MG). Metal studs strictly prohibited.',
-              cancellationPolicy: pitch.cancellationPolicy || 'Unpaid bookings can be cancelled in My Bookings. To change or cancel a confirmed booking, contact the pitch owner.',
+              cancellationPolicy: pitch.cancellationPolicy || 'Unpaid bookings can be cancelled in My Bookings. To change or cancel a confirmed booking, contact the Pitch Manager.',
               rules: pitch.rules || [
                 'Arrive 10 minutes before your reserved kickoff time',
                 'No smoking or alcohol on the artificial playing surface'
@@ -368,7 +368,7 @@ export const AddPitch: React.FC = () => {
 
   const uploadFileItem = async (item: UploadingItem) => {
     if (!user?.uid) {
-      setError('You must be logged in as an owner to upload photos.');
+      setError('You must be logged in as a Pitch Manager to upload photos.');
       setUploadQueue(prev => prev.map(it => it.id === item.id ? { ...it, status: 'error', error: 'Authentication required' } : it));
       return;
     }
@@ -557,7 +557,7 @@ export const AddPitch: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
-      setError('You must be logged in as an owner to submit a pitch.');
+      setError('You must be logged in as a Pitch Manager to submit a pitch.');
       return;
     }
     if (!emailVerified) {
@@ -1364,7 +1364,7 @@ export const AddPitch: React.FC = () => {
                     name="cancellationPolicy"
                     value={formData.cancellationPolicy}
                     onChange={handleInputChange}
-                    placeholder="e.g. Unpaid bookings can be cancelled in My Bookings; contact the owner to change a confirmed time."
+                    placeholder="e.g. Unpaid bookings can be cancelled in My Bookings; contact the Pitch Manager to change a confirmed time."
                     className="w-full bg-surface-raised border border-border-subtle rounded-xl px-4 py-3 text-base min-h-11 font-bold text-text-primary focus:border-primary-lime outline-none transition-all"
                   />
                 </div>
@@ -2105,7 +2105,7 @@ export const AddPitch: React.FC = () => {
                 onClick={() => navigate('/owner')}
                 className="py-3 px-4 bg-surface-raised hover:bg-border-subtle border border-border-subtle text-text-secondary hover:text-text-primary font-bold text-xs rounded-xl transition-all cursor-pointer active:scale-95"
               >
-                Owner Dashboard
+                Manager Dashboard
               </button>
             </div>
           </div>

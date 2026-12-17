@@ -31,6 +31,8 @@ import {
   X
 } from "lucide-react";
 import { PhotoPlaceholder } from "../components/ui/PhotoPlaceholder";
+import { MatchPassQr } from "../components/ui/MatchPassQr";
+import { getBookingRefCode } from "../utils/matchPass";
 import { getSupportMailto } from "../utils/contact";
 
 export const BookingConfirmation: React.FC = () => {
@@ -107,7 +109,7 @@ export const BookingConfirmation: React.FC = () => {
 
   const handleSharePass = async () => {
     const shareUrl = window.location.href;
-    const shareText = `Pitch pass secured at ${turf?.name || "the turf"}! Reference: #${(booking?.id || id || "").slice(-6).toUpperCase()}`;
+    const shareText = `Pitch pass secured at ${turf?.name || "the turf"}! Reference: #${getBookingRefCode(booking, id)}`;
 
     if (navigator.share) {
       try {
@@ -132,7 +134,7 @@ export const BookingConfirmation: React.FC = () => {
   };
 
   const handleCopyRef = async () => {
-    const refCode = (booking?.id || id || "").slice(-6).toUpperCase();
+    const refCode = getBookingRefCode(booking, id);
     try {
       await navigator.clipboard.writeText(refCode);
       setCopied(true);
@@ -190,7 +192,7 @@ export const BookingConfirmation: React.FC = () => {
   const handleUpgradeTentative = async () => {
     if (!booking) return;
     if (!pitchPaymentPhone) {
-      setUpgradeError("This pitch hasn't set up its payment number yet. Contact the pitch owner, or reserve and pay at the pitch.");
+      setUpgradeError("This pitch hasn't set up its payment number yet. Contact the Pitch Manager, or reserve and pay at the pitch.");
       return;
     }
     if (!isUpgradeValid) {
@@ -313,7 +315,7 @@ export const BookingConfirmation: React.FC = () => {
     );
   }
 
-  const bookingRef = (booking.id || id || "").slice(-6).toUpperCase();
+  const bookingRef = getBookingRefCode(booking, id);
   const slotText = (booking.slots && booking.slots.length > 0 ? booking.slots[0] : booking.time) || "18:00";
   const duration = booking.duration && booking.duration > 0 ? booking.duration : (booking.slots ? booking.slots.length : 1);
   const endHour = (parseInt(slotText.split(":")[0] || "18", 10) + duration) % 24;
@@ -326,6 +328,7 @@ export const BookingConfirmation: React.FC = () => {
     year: 'numeric' 
   });
 
+  const isCheckedIn = booking.status === BookingStatus.CHECKED_IN;
   const isConfirmed =
     booking.status === BookingStatus.CONFIRMED ||
     booking.status === BookingStatus.CHECKED_IN ||
@@ -405,13 +408,15 @@ export const BookingConfirmation: React.FC = () => {
                       ? "Reservation Released"
                       : isTentative
                         ? "Reservation (pay at the pitch) Placed"
-                        : isDepositPaid
-                          ? "Match Locked In (Deposit Paid)!"
-                          : isDepositAwaitingVerification
-                            ? "Deposit Submitted (Awaiting Verification)"
-                            : remainingSeconds !== null
-                              ? "Payment Pending"
-                              : "Match Locked In!"}
+                        : isCheckedIn
+                          ? "Checked In at Venue!"
+                          : isDepositPaid
+                            ? "Match Locked In (Deposit Paid)!"
+                            : isDepositAwaitingVerification
+                              ? "Deposit Submitted (Awaiting Verification)"
+                              : remainingSeconds !== null
+                                ? "Payment Pending"
+                                : "Match Locked In!"}
             </h1>
             <p className="text-text-secondary text-xs sm:text-sm mb-6 max-w-xs font-medium">
               {isPreempted
@@ -419,18 +424,20 @@ export const BookingConfirmation: React.FC = () => {
                 : isHoldExpired
                   ? "This reservation has reached its kick-off time without a deposit."
                   : isRejected
-                    ? "The pitch owner could not verify your payment. Contact the owner or support if you think this is a mistake."
+                    ? "The Pitch Manager could not verify your payment. Contact the Pitch Manager or support if you think this is a mistake."
                     : isCancelled
                       ? (booking.cancellationReason || "This booking reservation has expired or been cancelled.")
                       : isTentative
                       ? `Your slot at ${turf.name} is provisionally held. If another team pays a deposit or pays in full, it will be reallocated to them!`
-                      : isDepositPaid
-                        ? `Your deposit is registered. Your slot at ${turf.name} is 100% secured.`
-                        : isDepositAwaitingVerification
-                          ? `Your deposit proof has been submitted. The pitch owner will verify your payment shortly.`
-                          : remainingSeconds !== null
-                            ? `Your slot at ${turf.name} is held for 15 minutes while awaiting payment confirmation.`
-                            : `Your slot at ${turf.name} has been secured.`}
+                      : isCheckedIn
+                        ? `Your Match Pass has been verified at ${turf.name}. Enjoy your game!`
+                        : isDepositPaid
+                          ? `Your deposit is registered. Your slot at ${turf.name} is 100% secured.`
+                          : isDepositAwaitingVerification
+                            ? `Your deposit proof has been submitted. The Pitch Manager will verify your payment shortly.`
+                            : remainingSeconds !== null
+                              ? `Your slot at ${turf.name} is held for 15 minutes while awaiting payment confirmation.`
+                              : `Your slot at ${turf.name} has been secured.`}
             </p>
 
             {/* PREEMPTED Clear Banner */}
@@ -559,13 +566,15 @@ export const BookingConfirmation: React.FC = () => {
                     }`}>
                       {isTentative
                         ? "RESERVATION (PAY AT THE PITCH)"
-                        : (isConfirmed && (booking as any)?.bookingTier === 'TENTATIVE')
-                          ? `CONFIRMED · PAY UGX ${((booking as any).balanceDue || booking.totalPrice || booking.price || 0).toLocaleString()} AT THE PITCH`
-                          : isDepositPaid
-                            ? "DEPOSIT PAID"
-                            : isDepositAwaitingVerification
-                              ? "AWAITING VERIFICATION"
-                              : (booking.status || "CONFIRMED")}
+                        : isCheckedIn
+                          ? "CHECKED IN"
+                          : (isConfirmed && (booking as any)?.bookingTier === 'TENTATIVE')
+                            ? `CONFIRMED · PAY UGX ${((booking as any).balanceDue || booking.totalPrice || booking.price || 0).toLocaleString()} AT THE PITCH`
+                            : isDepositPaid
+                              ? "DEPOSIT PAID"
+                              : isDepositAwaitingVerification
+                                ? "AWAITING VERIFICATION"
+                                : String(booking.status || "CONFIRMED").replace(/_/g, " ")}
                     </span>
                   </div>
                 </div>
@@ -713,7 +722,7 @@ export const BookingConfirmation: React.FC = () => {
                       <div className="text-right">
                         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300 bg-amber-500/15 px-2.5 py-1 rounded-full border border-amber-500/30">
                           <Check size={12} strokeWidth={3} />
-                          <span>Owner Confirmed</span>
+                          <span>Manager Confirmed</span>
                         </span>
                       </div>
                     </div>
@@ -738,27 +747,34 @@ export const BookingConfirmation: React.FC = () => {
                   </div>
                 )}
 
-                {/* Gate Entry Check-in Strip */}
-                <div className="pt-3 border-t border-dashed border-border-subtle flex items-center justify-between text-left">
-                  <div className="space-y-0.5">
+                {/* Gate Entry Check-in Strip with Scannable QR */}
+                <div className="pt-4 border-t border-dashed border-border-subtle flex flex-col sm:flex-row items-center justify-between gap-4 text-left">
+                  <div className="space-y-1 flex-1 w-full">
                     {!isConfirmed && !isDepositPaid && (
                       <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FACC15]/15 border border-[#FACC15]/30 text-[#FACC15] text-[10px] font-black uppercase tracking-wider mb-1">
                         <Clock size={10} />
-                        <span>Awaiting owner verification</span>
+                        <span>Awaiting manager verification</span>
                       </div>
                     )}
-                    <p className="text-[11px] font-bold text-text-primary flex items-center gap-1">
-                      <QrCode size={13} className={isConfirmed || isDepositPaid ? "text-primary-lime" : "text-[#FACC15]"} />
+                    <p className="text-xs font-bold text-text-primary flex items-center gap-1.5">
+                      <QrCode size={14} className={isConfirmed || isDepositPaid ? "text-primary-lime" : "text-[#FACC15]"} />
                       <span>{isConfirmed || isDepositPaid ? "Matchday Gate Check-In" : "Check-In Pass (Unverified)"}</span>
                     </p>
-                    <p className="text-[10px] text-text-tertiary font-medium">
-                      {isConfirmed || isDepositPaid 
-                        ? "Show this pass to the pitch marshal upon arrival" 
-                        : "Pass activates once payment is verified by facility owner"}
+                    <p className="text-[11px] text-text-tertiary font-medium leading-relaxed">
+                      {isConfirmed || isDepositPaid
+                        ? "Show this QR code or booking reference to the pitch marshal upon arrival for instant check-in."
+                        : "Your scannable QR pass activates automatically once payment is verified by the Pitch Manager."}
                     </p>
                   </div>
-                  <div className="font-mono text-[10px] font-black text-text-secondary tracking-widest bg-surface-raised px-2.5 py-1.5 rounded-lg border border-border-subtle">
-                    #{bookingRef}
+                  <div className="shrink-0">
+                    <MatchPassQr
+                      bookingId={booking.id}
+                      refCode={bookingRef}
+                      size={112}
+                      compact={true}
+                      locked={!isConfirmed && !isDepositPaid}
+                      lockedLabel="Awaiting verification"
+                    />
                   </div>
                 </div>
                 
@@ -963,7 +979,7 @@ export const BookingConfirmation: React.FC = () => {
                     {!pitchPaymentPhone ? (
                       <div className="p-4 bg-surface-raised rounded-xl text-center space-y-2 border border-border-subtle">
                         <p className="text-text-secondary text-xs leading-relaxed">
-                          This pitch hasn't set up its payment number yet. Contact the pitch owner, or reserve and pay at the pitch.
+                          This pitch hasn't set up its payment number yet. Contact the Pitch Manager, or reserve and pay at the pitch.
                         </p>
                       </div>
                     ) : (

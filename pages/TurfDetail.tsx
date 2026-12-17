@@ -573,7 +573,7 @@ export const TurfDetail: React.FC = () => {
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!isPitchOwner) {
-      showToast("Only the pitch owner can add photos to this pitch.", "error");
+      showToast("Only the Pitch Manager can add photos to this pitch.", "error");
       e.target.value = "";
       return;
     }
@@ -646,7 +646,7 @@ export const TurfDetail: React.FC = () => {
   const handleRemovePhoto = async (indexToRemove: number, e: React.MouseEvent) => {
     e.stopPropagation();
     if (!isPitchOwner) {
-      showToast("Only the pitch owner can remove photos from this pitch.", "error");
+      showToast("Only the Pitch Manager can remove photos from this pitch.", "error");
       return;
     }
 
@@ -1112,7 +1112,7 @@ export const TurfDetail: React.FC = () => {
                   className={`mt-2 px-4 py-2 rounded-xl bg-surface-card hover:bg-surface-raised border border-border-subtle text-xs font-bold text-text-primary shadow-xs flex items-center gap-2 cursor-pointer transition-all active:scale-95 ${
                     isUploadingPhotos ? "opacity-75 pointer-events-none" : ""
                   }`}
-                  title="Pitch Owner: Upload pitch photo"
+                  title="Pitch Manager: Upload pitch photo"
                 >
                   {isUploadingPhotos ? (
                     <Loader2 size={13} className="animate-spin text-primary-lime" />
@@ -1206,7 +1206,7 @@ export const TurfDetail: React.FC = () => {
                     className={`px-3 py-2 rounded-xl bg-surface-card/95 hover:bg-surface-raised backdrop-blur-md border border-primary-lime/40 text-xs font-bold text-text-primary shadow-lg flex items-center gap-1.5 cursor-pointer transition-all hover:scale-[1.02] active:scale-95 ${
                       isUploadingPhotos ? "opacity-75 pointer-events-none" : ""
                     }`}
-                    title="Pitch Owner: Add photos to pitch gallery"
+                    title="Pitch Manager: Add photos to pitch gallery"
                   >
                     {isUploadingPhotos ? (
                       <Loader2 size={13} className="animate-spin text-primary-lime" />
@@ -1311,7 +1311,7 @@ export const TurfDetail: React.FC = () => {
                       className={`pointer-events-auto px-2.5 py-1 rounded-full bg-black/80 backdrop-blur-md border border-primary-lime/40 text-[11px] font-bold text-white shadow-lg flex items-center gap-1.5 cursor-pointer active:scale-95 ${
                         isUploadingPhotos ? "opacity-75 pointer-events-none" : ""
                       }`}
-                      title="Pitch Owner: Add photos"
+                      title="Pitch Manager: Add photos"
                     >
                       {isUploadingPhotos ? (
                         <Loader2 size={12} className="animate-spin text-primary-lime" />
@@ -1956,7 +1956,7 @@ export const TurfDetail: React.FC = () => {
                 <div className="pt-2 border-t border-border-subtle/70 flex items-center justify-between text-[11px] text-text-tertiary">
                   <span className="flex items-center gap-1">
                     <ShieldCheck size={13} className="text-primary-lime" />
-                    Owner-assisted changes
+                    Manager-assisted changes
                   </span>
                   <span>·</span>
                   <span className="flex items-center gap-1">
@@ -2116,7 +2116,7 @@ export const TurfDetail: React.FC = () => {
                         className={`px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white flex items-center gap-1.5 cursor-pointer transition-colors ${
                           isUploadingPhotos ? "opacity-75 pointer-events-none" : ""
                         }`}
-                        title="Pitch Owner: Add photos to pitch"
+                        title="Pitch Manager: Add photos to pitch"
                       >
                         {isUploadingPhotos ? (
                           <Loader2 size={12} className="animate-spin text-primary-lime" />
@@ -2138,7 +2138,7 @@ export const TurfDetail: React.FC = () => {
                           type="button"
                           onClick={(e) => handleRemovePhoto(currentImgIndex, e)}
                           className="px-2.5 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-[11px] font-semibold text-red-300 flex items-center gap-1 cursor-pointer transition-colors"
-                          title="Pitch Owner: Remove current photo"
+                          title="Pitch Manager: Remove current photo"
                         >
                           <Trash2 size={12} />
                           <span>Remove</span>
@@ -2406,7 +2406,7 @@ export const TurfDetail: React.FC = () => {
                     Cancellations &amp; Time Changes
                   </span>
                   <p>
-                    Unpaid bookings can be cancelled in My Bookings and booked again. To change or cancel a confirmed or deposit-paid booking, contact the pitch owner or Pitchly support.
+                    Unpaid bookings can be cancelled in My Bookings and booked again. To change or cancel a confirmed or deposit-paid booking, contact the Pitch Manager or Pitchly support.
                   </p>
                 </div>
 

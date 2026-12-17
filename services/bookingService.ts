@@ -157,7 +157,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   INVALID_HOLD: 'Invalid unpaid reservation details. Holds must use Cash payment, zero deposit, and tentative status.',
   CASH_ONLY_FOR_HOLDS: 'Cash payment is only available for pay-at-the-pitch unpaid reservations (tentative holds). Please pay a deposit or in full with MTN MoMo or Airtel Money.',
   PAYMENT_PROOF_REQUIRED: 'Please enter a valid mobile money transaction reference (6 to 25 characters, as on your MoMo message) or upload a payment screenshot.',
-  PHONE_REQUIRED: 'A valid Ugandan phone number (e.g. 07XXXXXXXX or +2567XXXXXXXX) is required for unpaid reservations so the venue owner can contact you.',
+  PHONE_REQUIRED: 'A valid Ugandan phone number (e.g. 07XXXXXXXX or +2567XXXXXXXX) is required for unpaid reservations so the Pitch Manager can contact you.',
   OPEN_HOLD_LIMIT: 'You already have an open unpaid reservation. Pay a deposit or cancel it to reserve another.',
   SLOT_ALREADY_BOOKED: 'This slot is already booked and confirmed by another squad.',
   SLOT_ALREADY_TENTATIVE: 'This slot is already held by another player. Pay a deposit to take it.'
@@ -967,7 +967,7 @@ export const bookingService = {
   async confirmUnpaidReservation(booking: Booking): Promise<void> {
     const ownerUid = auth.currentUser?.uid;
     if (!ownerUid) {
-      throw new Error('You must be signed in as the pitch owner to confirm a reservation.');
+      throw new Error('You must be signed in as the Pitch Manager to confirm a reservation.');
     }
     const bookingId = booking.id;
     const bookingRef = doc(db, this.collectionPath, bookingId);
@@ -1105,7 +1105,7 @@ export const bookingService = {
    * message: "Your reservation at <pitch> on <date> was declined by the owner."
    */
   async declineUnpaidReservation(booking: Booking, reason?: string): Promise<void> {
-    const declineReason = reason || "Declined by owner";
+    const declineReason = reason || "Declined by Pitch Manager";
     await this.update(booking.id, {
       status: BookingStatus.REJECTED,
       rejectionReason: declineReason
@@ -1116,7 +1116,7 @@ export const bookingService = {
       try {
         const notifRef = doc(collection(db, 'notifications'));
         const pitchName = booking.turfName || booking.pitchName || 'the pitch';
-        const notifMessage = `Your reservation at ${pitchName} on ${booking.date} was declined by the owner.`;
+        const notifMessage = `Your reservation at ${pitchName} on ${booking.date} was declined by the Pitch Manager.`;
         const nowIso = new Date().toISOString();
         const declinePitchId = booking.pitchId || booking.turfId;
         await setDoc(notifRef, {
@@ -1160,10 +1160,10 @@ export const bookingService = {
       body = `Your booking at ${pitchName}${whenText} is confirmed.`;
     } else if (decision === 'DECLINED') {
       title = 'Payment not accepted';
-      body = `The pitch owner could not verify your payment for ${pitchName}${whenText}. Open your booking or contact the owner.`;
+      body = `The Pitch Manager could not verify your payment for ${pitchName}${whenText}. Open your booking or contact the Pitch Manager.`;
     } else {
-      title = 'Booking cancelled by owner';
-      body = `${pitchName}${whenText} was cancelled by the pitch owner.`;
+      title = 'Booking cancelled by Pitch Manager';
+      body = `${pitchName}${whenText} was cancelled by the Pitch Manager.`;
     }
 
     const link = booking.id ? `/booking-confirmation/${booking.id}` : '/bookings';
@@ -1678,7 +1678,7 @@ export const bookingService = {
           const playerUid = b.playerId || b.userId;
           if (playerUid) {
             const playerNotifRef = doc(collection(db, 'notifications'));
-            const playerMsg = `Your booking at ${turfName} on ${b.date} ${b.time} was cancelled because the owner did not confirm the payment in time.`;
+            const playerMsg = `Your booking at ${turfName} on ${b.date} ${b.time} was cancelled because the Pitch Manager did not confirm the payment in time.`;
             transaction.set(playerNotifRef, {
               id: playerNotifRef.id,
               userId: playerUid,
@@ -2017,7 +2017,7 @@ export const bookingService = {
   ): Promise<void> {
     const currentUserId = auth.currentUser?.uid;
     if (!currentUserId) {
-      throw new Error('You must be signed in as a pitch owner or manager to block or unblock slots.');
+      throw new Error('You must be signed in as a Pitch Manager to block or unblock slots.');
     }
 
     const slotKey = `${pitchId}_${date}_${time}`.replace(/[\/\s—:]/g, '-');

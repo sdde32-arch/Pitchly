@@ -87,7 +87,7 @@ export const NoPitchesCard: React.FC<NoPitchesCardProps> = ({ className = "" }) 
           className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-surface-raised hover:bg-border-subtle border border-border-subtle text-xs font-bold text-text-primary hover:text-primary-lime transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
         >
           <Share2 size={15} />
-          <span>Invite a pitch owner</span>
+          <span>Invite a pitch manager</span>
         </button>
       </div>
     </div>

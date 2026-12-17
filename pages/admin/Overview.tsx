@@ -299,7 +299,7 @@ export const Overview: React.FC = () => {
                 {(metrics?.totalUsersCount || 0) + (metrics?.totalOwnersCount || 0)} Accounts
               </span>
               <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-surface-raised text-text-secondary border border-border-subtle">
-                {metrics?.totalOwnersCount || 0} Owners
+                {metrics?.totalOwnersCount || 0} Managers
               </span>
             </div>
             <p className="text-xs text-text-tertiary font-medium">
@@ -380,7 +380,7 @@ export const Overview: React.FC = () => {
             <div className="w-10 h-10 rounded-xl bg-primary-lime/10 text-primary-lime border border-primary-lime/20 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
               <Building size={18} />
             </div>
-            <span className="text-xs font-bold text-text-primary">Owners</span>
+            <span className="text-xs font-bold text-text-primary">Pitch Managers</span>
             <span className="text-[10px] text-text-tertiary mt-0.5">
               {metrics?.totalOwnersCount || 0} venues
             </span>

@@ -36,13 +36,13 @@ export const OwnerProfile: React.FC = () => {
 
   const displayEmail = user?.email || userProfile?.email || "";
 
-  const initials = (userProfile?.name || user?.displayName || "Pitch Owner")
+  const initials = (userProfile?.name || user?.displayName || "Pitch Manager")
     .split(" ")
     .map((n: string) => n[0])
     .filter(Boolean)
     .slice(0, 2)
     .join("")
-    .toUpperCase() || "PO";
+    .toUpperCase() || "PM";
 
   useEffect(() => {
     setAvatarError(false);
@@ -160,12 +160,12 @@ export const OwnerProfile: React.FC = () => {
 
                 <div className="space-y-1">
                   <h1 className="text-xl sm:text-2xl font-extrabold text-text-primary tracking-tight">
-                    {userProfile?.name || "Pitch Owner"}
+                    {userProfile?.name || "Pitch Manager"}
                   </h1>
                   {userProfile?.isVerified === true && (
                     <div className="flex items-center gap-2">
                       <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#38BDF8]/10 text-[#38BDF8] border border-[#38BDF8]/30 uppercase tracking-wider">
-                        Verified Pitch Owner
+                        Verified Pitch Manager
                       </span>
                     </div>
                   )}

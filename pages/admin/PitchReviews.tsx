@@ -76,7 +76,7 @@ export const PitchReviews: React.FC = () => {
         paymentPhone: (p as any).paymentPhone || "",
         paymentAccountName: (p as any).paymentAccountName || "",
         submittedAt: p.createdAt,
-        ownerName: (p as any).ownerName || "Owner (" + (p.ownerId?.substring(0, 6) || "ID") + ")",
+        ownerName: (p as any).ownerName || "Manager (" + (p.ownerId?.substring(0, 6) || "ID") + ")",
         turfType: (p as any).turfType || "Artificial Turf",
         size: (p as any).size || "7-a-side",
         amenities: (p as any).amenities || [],
@@ -158,7 +158,7 @@ export const PitchReviews: React.FC = () => {
         showToast("info", "Pitch listing rejected.");
       } else if (newStatus === "changes_requested") {
         await adminService.requestPitchChanges(pitchId, user.uid, finalReason);
-        showToast("info", "Modification request sent to pitch owner.");
+        showToast("info", "Modification request sent to Pitch Manager.");
       } else if (newStatus === "PENDING_INSPECTION") {
         // Move to Stage 2 Inspection
         await adminService.advancePitchToInspection(
@@ -291,7 +291,7 @@ export const PitchReviews: React.FC = () => {
               <thead>
                 <tr className="bg-surface-raised border-b border-border-subtle">
                   <th className="p-3.5 text-[10px] font-bold uppercase tracking-wider text-text-secondary">
-                    Pitch &amp; Owner
+                    Pitch &amp; Manager
                   </th>
                   <th className="p-3.5 text-[10px] font-bold uppercase tracking-wider text-text-secondary">
                     Location &amp; Rate
@@ -505,7 +505,7 @@ export const PitchReviews: React.FC = () => {
               {/* Address & Contact Information */}
               <div className="bg-surface-raised rounded-2xl p-4 border border-border-subtle space-y-2.5">
                 <h3 className="text-xs font-bold text-text-primary uppercase tracking-wider">
-                  Location &amp; Owner Contacts
+                  Location &amp; Manager Contacts
                 </h3>
                 <div className="text-xs space-y-1.5">
                   <div className="flex items-start gap-2">
@@ -664,7 +664,7 @@ export const PitchReviews: React.FC = () => {
                   <textarea
                     value={rejectionReason}
                     onChange={(e) => setRejectionReason(e.target.value)}
-                    placeholder="Provide specific details or feedback for the pitch owner..."
+                    placeholder="Provide specific details or feedback for the Pitch Manager..."
                     className="w-full bg-surface-card border border-border-subtle rounded-xl p-3 text-xs text-text-primary font-medium outline-none focus:border-[#A78BFA] transition-colors resize-none"
                     rows={3}
                   />

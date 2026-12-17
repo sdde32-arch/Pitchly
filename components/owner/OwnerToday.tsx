@@ -14,6 +14,7 @@ import {
   Loader2,
   Phone,
   Plus,
+  QrCode,
   RefreshCw,
   Ticket,
   UserPlus,
@@ -31,10 +32,12 @@ import { bookingService } from "../../services/bookingService";
 import { Booking, Pitch, SlotAvailability, SlotNote } from "../../types/firebase";
 import { BookingStatus } from "../../types";
 import { TipCard } from "../onboarding/TipCard";
+import { OwnerSetupChecklist } from "../onboarding/OwnerSetupChecklist";
 import {
   buildOwnerConfirmUpdates,
   isBookingStale as checkBookingExpired,
 } from "./BookingManager";
+import { GateCheckInModal } from "./GateCheckInModal";
 
 export type ClassifiedBooking =
   | { kind: "BOOKED"; booking: Booking }
@@ -352,6 +355,7 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
   const navigate = useNavigate();
 
   const ownerId = userProfile?.id || user?.uid || "";
+  const [showGateCheckIn, setShowGateCheckIn] = useState(false);
 
   const yesterdayStr = getOffsetDateISO(-1);
   const todayStr = getOffsetDateISO(0);
@@ -693,7 +697,7 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
     const booking = declineTarget;
     setProcessingId(booking.id);
     try {
-      const reason = "Declined by owner";
+      const reason = "Declined by Pitch Manager";
       const isUnpaidHold = booking.status === BookingStatus.TENTATIVE;
 
       if (isUnpaidHold) {
@@ -942,7 +946,15 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
     ];
 
     return (
-      <div className="w-full max-w-2xl mx-auto">
+      <div
+        data-tour="owner-today-board"
+        className="w-full max-w-2xl mx-auto space-y-4"
+      >
+        <OwnerSetupChecklist
+          pitches={pitches}
+          bookings={bookings}
+          loading={loadingPitches}
+        />
         <div className="rounded-2xl bg-surface-card border border-border-subtle p-6 space-y-5">
           <div className="flex items-start gap-3">
             <div className="w-12 h-12 rounded-2xl bg-surface-raised border border-border-subtle text-text-primary flex items-center justify-center shrink-0">
@@ -1015,27 +1027,49 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
       : null;
 
   return (
-    <div className="w-full max-w-2xl mx-auto space-y-4 font-sans">
-      {/* Match-day Sound Notice & Toggle */}
-      <div className="rounded-2xl bg-surface-card border border-border-subtle px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm sm:text-base font-semibold text-text-secondary flex-1 min-w-[200px]">
+    <div
+      data-tour="owner-today-board"
+      className="w-full max-w-2xl mx-auto space-y-4 font-sans"
+    >
+      <OwnerSetupChecklist
+        pitches={pitches}
+        bookings={bookings}
+        loading={loadingPitches}
+      />
+
+      {/* Match-day Sound Notice & Gate Check-In */}
+      <div
+        data-tour="owner-sound-toggle"
+        className="rounded-2xl bg-surface-card border border-border-subtle px-4 py-3 flex flex-wrap items-center justify-between gap-2.5"
+      >
+        <p className="text-sm sm:text-base font-semibold text-text-secondary flex-1 min-w-[180px]">
           Keep this app open on match days so you hear about new bookings.
         </p>
-        {onToggleSound && (
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={onToggleSound}
-            aria-pressed={soundEnabled}
-            className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-sm font-extrabold inline-flex items-center gap-2 shrink-0 transition-colors cursor-pointer active:scale-[0.98] ${
-              soundEnabled
-                ? "bg-[#22C55E]/15 border-[#22C55E]/40 text-[#15803D] dark:text-[#4ADE80]"
-                : "bg-surface-raised border-border-subtle text-text-secondary"
-            }`}
+            onClick={() => setShowGateCheckIn(true)}
+            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-cta-bg hover:bg-cta-bg-hover text-cta-text text-sm font-extrabold inline-flex items-center gap-2 shrink-0 transition-colors cursor-pointer active:scale-[0.98]"
           >
-            {soundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
-            <span>{soundEnabled ? "Sound: On" : "Sound: Off"}</span>
+            <QrCode size={17} />
+            <span>Gate Check-In</span>
           </button>
-        )}
+          {onToggleSound && (
+            <button
+              type="button"
+              onClick={onToggleSound}
+              aria-pressed={soundEnabled}
+              className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-sm font-extrabold inline-flex items-center gap-2 shrink-0 transition-colors cursor-pointer active:scale-[0.98] ${
+                soundEnabled
+                  ? "bg-[#22C55E]/15 border-[#22C55E]/40 text-[#15803D] dark:text-[#4ADE80]"
+                  : "bg-surface-raised border-border-subtle text-text-secondary"
+              }`}
+            >
+              {soundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
+              <span>{soundEnabled ? "Sound: On" : "Sound: Off"}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* One-time Owner Tip */}
@@ -1910,6 +1944,21 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
           </div>
         </div>
       )}
+
+      <GateCheckInModal
+        isOpen={showGateCheckIn}
+        onClose={() => setShowGateCheckIn(false)}
+        bookings={bookings}
+        ownerId={ownerId}
+        onCheckedIn={(checkedBooking) => {
+          setToast({
+            type: "success",
+            message: `${checkedBooking.userName || checkedBooking.playerName || "Player"} checked in for ${
+              checkedBooking.timeSlot || checkedBooking.time || "their slot"
+            }.`,
+          });
+        }}
+      />
     </div>
   );
 };

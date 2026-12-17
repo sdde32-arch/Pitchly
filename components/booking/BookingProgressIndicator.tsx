@@ -159,19 +159,17 @@ export const BookingProgressIndicator: React.FC<BookingProgressIndicatorProps> =
         })}
       </div>
 
-      {/* Stage Badge indicator */}
-      <div className="mt-3.5 flex items-center justify-center">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-card border border-border-subtle text-[11px] font-medium text-text-secondary shadow-xs">
-          <span className="w-1.5 h-1.5 rounded-full bg-primary-lime animate-pulse shrink-0" />
-          <span className="text-text-secondary">Stage {currentStep} of {BOOKING_STEPS.length}:</span>
-          <span className="text-text-primary font-bold">{currentStepData.label}</span>
-          {currentStep > 1 && (
-            <span className="text-[10px] text-text-secondary/70 ml-1 hidden sm:inline">
-              (Click completed steps to review)
-            </span>
-          )}
-        </div>
-      </div>
+      {/* Clean unboxed stage caption */}
+      <p className="mt-3 text-center text-xs font-medium text-text-secondary tabular-nums">
+        <span>Stage {currentStep} of {BOOKING_STEPS.length}</span>
+        <span className="mx-1.5 text-text-tertiary" aria-hidden="true">·</span>
+        <span className="text-text-primary font-bold">{currentStepData.label}</span>
+        {currentStep > 1 && (
+          <span className="hidden sm:inline text-text-secondary/80">
+            {" "}· Tap a completed step to edit
+          </span>
+        )}
+      </p>
     </div>
   );
 };

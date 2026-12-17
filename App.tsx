@@ -39,6 +39,7 @@ import { OwnerManagement } from './pages/admin/OwnerManagement';
 import { BookingManagement } from './pages/admin/BookingManagement';
 import { PaymentDisputes } from './pages/admin/PaymentDisputes';
 import { Reports } from './pages/admin/Reports';
+import { SupportTickets } from './pages/admin/SupportTickets';
 import { AuditLogs } from './pages/admin/AuditLogs';
 import { PlatformSettings } from './pages/admin/PlatformSettings';
 import { Profile } from './pages/Profile';
@@ -60,9 +61,45 @@ import { TournamentManager } from './pages/admin/TournamentManager';
 import { Terms } from './pages/Terms';
 import { Privacy } from './pages/Privacy';
 
-import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
+import { hideNativeSplashScreen, registerAndroidBackButton } from './utils/nativeBridge';
 const Router = HashRouter;
+
+const ROOT_ANDROID_PATHS = new Set(['/', '/home', '/owner', '/auth', '/onboarding', '/admin/overview']);
+
+const AndroidNativeShell: React.FC = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    hideNativeSplashScreen();
+  }, []);
+
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+    let active = true;
+    registerAndroidBackButton(() => {
+      if (ROOT_ANDROID_PATHS.has(location.pathname)) {
+        return false;
+      }
+      navigate(-1);
+      return true;
+    }).then((unsub) => {
+      if (active) {
+        cleanup = unsub;
+      } else {
+        unsub();
+      }
+    });
+    return () => {
+      active = false;
+      if (cleanup) cleanup();
+    };
+  }, [location.pathname, navigate]);
+
+  return null;
+};
 
 const ProviderLifecycleTracker: React.FC<{ name: string; children: React.ReactNode }> = ({ name, children }) => {
   useEffect(() => {
@@ -323,6 +360,7 @@ const AnimatedRoutes: React.FC = () => {
           <Route path="bookings" element={<RequireAdmin><BookingManagement /></RequireAdmin>} />
           <Route path="payments" element={<RequireAdmin><PaymentDisputes /></RequireAdmin>} />
           <Route path="reports" element={<RequireAdmin><Reports /></RequireAdmin>} />
+          <Route path="support" element={<RequireAdmin><SupportTickets /></RequireAdmin>} />
           <Route path="audit-logs" element={<RequireAdmin><AuditLogs /></RequireAdmin>} />
           <Route path="settings" element={<RequireAdmin><PlatformSettings /></RequireAdmin>} />
         </Route>
@@ -376,6 +414,7 @@ const App: React.FC = () => {
                               >
                                 <ProviderLifecycleTracker name="InteractiveWalkthroughProvider">
                                   <InteractiveWalkthroughProvider>
+                                    <AndroidNativeShell />
                                     <AnimatedRoutes />
                                     <InteractiveWalkthroughOverlay />
                                     <MatchReminderToast />

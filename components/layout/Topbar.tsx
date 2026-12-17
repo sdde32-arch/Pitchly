@@ -57,7 +57,7 @@ export const Topbar: React.FC<TopbarProps> = ({
           <div className="hidden text-left sm:block">
             {" "}
             <p className="text-sm font-bold text-text-primary leading-none">
-              Owner Account
+              Manager Account
             </p>{" "}
             <p className="text-[10px] text-text-primary uppercase tracking-widest mt-1">
               Manage Profile

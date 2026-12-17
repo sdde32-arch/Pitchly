@@ -1,8 +1,6 @@
 import React, { useState } from "react";
 import { Layout } from "../components/Layout";
 import { useTheme } from "../ThemeContext";
-import { usePWA } from "../context/PWAContext";
-import { Card } from "../components/ui/Card";
 import { Toggle } from "../components/ui/Toggle";
 import {
   Bell,
@@ -11,22 +9,23 @@ import {
   LogOut,
   ArrowLeft,
   Zap,
-  Smartphone,
-  Download,
-  CheckCircle,
   PlayCircle,
   HelpCircle,
+  Compass,
+  RotateCcw,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "../context/UserContext";
+import { useInteractiveWalkthrough } from "../context/InteractiveWalkthroughContext";
 import { RoleOnboarding } from "../components/onboarding/RoleOnboarding";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { Moon, Sun } from "lucide-react";
 import { PWAInstallButton } from "../components/PWAInstallButton";
 import { offlineCacheService } from "../services/offlineCacheService";
-import { Database, RefreshCw, Wifi, Building2, Loader2 } from "lucide-react";
+import { Database, RefreshCw, Wifi, Building2, Loader2, Send } from "lucide-react";
 import { FEATURES } from "../config/features";
+import { alertDispatchService } from "../services/alertDispatchService";
 
 
 const SectionHeader = ({ title }: { title: string }) => (
@@ -41,38 +40,48 @@ const SettingItem = ({
   description,
   action,
   destructive = false,
+  stackOnMobile = false,
   onClick,
 }: any) => (
   <div
     onClick={onClick}
-    className={`flex items-center justify-between p-4 bg-surface-card border-b border-border-subtle last:border-0 hover:bg-surface-raised/50 transition-colors ${onClick ? "cursor-pointer" : ""}`}
+    className={`flex ${
+      stackOnMobile
+        ? "flex-col sm:flex-row sm:items-center"
+        : "items-start sm:items-center"
+    } justify-between gap-3.5 p-4 bg-surface-card border-b border-border-subtle last:border-0 hover:bg-surface-raised/50 transition-colors ${onClick ? "cursor-pointer" : ""}`}
   >
-    <div className="flex items-center gap-4">
+    <div className="flex items-start gap-3.5 min-w-0 flex-1">
       <div
-        className={`w-10 h-10 rounded-[14px] flex items-center justify-center ${destructive ? "bg-red-500/10 text-red-500 border border-red-500/20" : "bg-surface-raised border border-border-subtle text-text-secondary"}`}
+        className={`w-10 h-10 rounded-[14px] flex items-center justify-center shrink-0 mt-0.5 sm:mt-0 ${destructive ? "bg-red-500/10 text-red-500 border border-red-500/20" : "bg-surface-raised border border-border-subtle text-text-secondary"}`}
       >
         <Icon size={18} />
       </div>
-      <div>
+      <div className="min-w-0 flex-1 text-left">
         <h3
-          className={`font-bold text-[15px] ${destructive ? "text-red-500" : "text-text-primary"}`}
+          className={`font-bold text-[15px] leading-snug ${destructive ? "text-red-500" : "text-text-primary"}`}
         >
           {title}
         </h3>
         {description && (
-          <p className="text-[11px] font-medium text-text-secondary mt-0.5">
+          <p className="text-xs font-medium text-text-secondary mt-0.5 leading-relaxed">
             {description}
           </p>
         )}
       </div>
     </div>
-    <div className="flex items-center">{action}</div>
+    <div
+      className={`flex items-center shrink-0 ${
+        stackOnMobile ? "pl-[54px] sm:pl-0 self-start sm:self-center" : "self-center"
+      }`}
+    >
+      {action}
+    </div>
   </div>
 );
 
 export const Settings: React.FC = () => {
   const { isEcoMode, toggleEcoMode, theme, toggleTheme } = useTheme();
-  const { isInstallable, installApp } = usePWA();
   const {
     user,
     userProfile,
@@ -81,22 +90,45 @@ export const Settings: React.FC = () => {
     switchRole,
     updateProfile,
   } = useUser();
+  const { startInteractiveTour, openWalkthrough } = useInteractiveWalkthrough();
   const navigate = useNavigate();
   const [showTutorial, setShowTutorial] = useState(false);
+  const [resettingTips, setResettingTips] = useState(false);
   const [notifications, setNotifications] = useState({
     push: false,
     email: true,
-    sms: false,
     upcomingMatches: true,
   });
   const [offlineStats, setOfflineStats] = useState(() => offlineCacheService.getSummary(user?.uid));
   const [cacheRefreshing, setCacheRefreshing] = useState(false);
   const [isSwitchingRole, setIsSwitchingRole] = useState(false);
+  const [testingAlert, setTestingAlert] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
 
   const showToast = (message: string, type: "success" | "error" | "info" = "info") => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3500);
+  };
+
+  const handleResetOnboardingHints = async () => {
+    if (!user) return;
+    setResettingTips(true);
+    try {
+      await updateProfile({
+        onboarding: {
+          ...(userProfile?.onboarding || {}),
+          checklistDismissedAt: "",
+          ownerChecklistDismissedAt: "",
+          tipsSeen: {},
+        },
+      });
+      showToast("Checklists and contextual tips have been restored.", "success");
+    } catch (e) {
+      console.warn("Failed to reset onboarding hints:", e);
+      showToast("Could not reset tips right now. Try again.", "error");
+    } finally {
+      setResettingTips(false);
+    }
   };
 
   const handleRefreshCache = async () => {
@@ -131,6 +163,30 @@ export const Settings: React.FC = () => {
       fetchPrefs();
     }
   }, [user]);
+
+  const handleSendTestAlert = async () => {
+    if (testingAlert) return;
+    setTestingAlert(true);
+    try {
+      const pushShown = await alertDispatchService.showLocalPushNotification({
+        title: "Pitchly Test Alert",
+        body: "Your matchday notifications are active and ready for kickoff.",
+        url: "/#/bookings",
+        tag: "pitchly-test-alert",
+      });
+
+      if (pushShown) {
+        showToast("Test push notification sent to your device.", "success");
+      } else {
+        showToast(
+          "Could not display notification — allow notifications in your browser settings.",
+          "error"
+        );
+      }
+    } finally {
+      setTestingAlert(false);
+    }
+  };
 
   const updateNotificationPref = async (key: string, value: boolean) => {
     const newPrefs = { ...notifications, [key]: value };
@@ -292,16 +348,29 @@ export const Settings: React.FC = () => {
               }
             />
             <SettingItem
-              icon={Smartphone}
-              title="SMS Alerts"
-              description="Important reminders only"
+              icon={Send}
+              title="Test Device Notification"
+              description="Send a test alert to verify your browser push notifications"
+              stackOnMobile
               action={
-                <Toggle
-                  checked={notifications.sms}
-                  onChange={(newValue) =>
-                    updateNotificationPref("sms", newValue)
-                  }
-                />
+                <button
+                  type="button"
+                  disabled={testingAlert}
+                  onClick={handleSendTestAlert}
+                  className="min-h-[40px] px-3.5 py-2 bg-surface-raised hover:bg-border-subtle text-text-primary rounded-xl text-[12px] font-bold transition-colors border border-border-subtle cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  {testingAlert ? (
+                    <>
+                      <Loader2 size={13} className="animate-spin" />
+                      <span>Sending...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send size={13} />
+                      <span>Send Test</span>
+                    </>
+                  )}
+                </button>
               }
             />
           </div>
@@ -311,8 +380,9 @@ export const Settings: React.FC = () => {
             {!isAdmin && (!userProfile?.roles || !userProfile.roles.includes("OWNER")) && (
               <SettingItem
                 icon={Building2}
-                title="Become a pitch owner"
+                title="Become a Pitch Manager"
                 description="List your turf facility and manage match bookings"
+                stackOnMobile
                 action={
                   <button
                     onClick={async () => {
@@ -320,12 +390,12 @@ export const Settings: React.FC = () => {
                         await updateProfile({ roles: ["PLAYER", "OWNER"], role: "OWNER" });
                         navigate("/owner");
                       } catch (err: any) {
-                        showToast(err?.message || "Failed to upgrade to owner profile. Please try again.", "error");
+                        showToast(err?.message || "Failed to upgrade to manager account. Please try again.", "error");
                       }
                     }}
-                    className="px-4 py-2 bg-primary-lime text-accent-text rounded-full text-[12px] font-bold hover:bg-[#96E600] transition-colors cursor-pointer shadow-xs active:scale-95"
+                    className="px-4 py-2 bg-primary-lime text-accent-text rounded-full text-[12px] font-bold hover:bg-[#96E600] transition-colors cursor-pointer shadow-xs active:scale-95 whitespace-nowrap"
                   >
-                    Become Owner
+                    Become Manager
                   </button>
                 }
               />
@@ -335,7 +405,7 @@ export const Settings: React.FC = () => {
                 <SettingItem
                   icon={Shield}
                   title="Switch Role"
-                  description={`Currently viewing as ${userProfile?.role === "PLAYER" ? "Player" : "Owner"}`}
+                  description={`Currently viewing as ${userProfile?.role === "PLAYER" ? "Player" : "Pitch Manager"}`}
                   action={
                     <button
                       type="button"
@@ -367,7 +437,7 @@ export const Settings: React.FC = () => {
                         </>
                       ) : (
                         <span>
-                          To {userProfile?.role === "PLAYER" ? "Owner" : "Player"}
+                          To {userProfile?.role === "PLAYER" ? "Manager" : "Player"}
                         </span>
                       )}
                     </button>
@@ -384,15 +454,55 @@ export const Settings: React.FC = () => {
               }
             />
             <SettingItem
+              icon={Compass}
+              title="Interactive App Tour"
+              description="Step-by-step spotlight walkthrough of key controls"
+              stackOnMobile
+              action={
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openWalkthrough("sheet")}
+                    className="min-h-[40px] px-3 py-2 bg-surface-raised text-text-secondary rounded-xl text-[12px] font-bold hover:text-text-primary hover:bg-border-subtle transition-colors border border-border-subtle cursor-pointer whitespace-nowrap"
+                  >
+                    Guide
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startInteractiveTour()}
+                    className="min-h-[40px] px-3.5 py-2 bg-cta-bg hover:bg-cta-bg-hover text-cta-text rounded-xl text-[12px] font-extrabold transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    Start tour
+                  </button>
+                </div>
+              }
+            />
+            <SettingItem
               icon={PlayCircle}
-              title="Replay App Tutorial"
-              description="View the onboarding guide again"
+              title="Replay Welcome Launchpad"
+              description="Revisit the role intro cards and key workflows"
               action={
                 <button
+                  type="button"
                   onClick={() => setShowTutorial(true)}
-                  className="px-4 py-2 bg-surface-raised text-text-secondary rounded-full text-[12px] font-bold hover:bg-border-subtle transition-colors border border-border-subtle shadow-sm cursor-pointer"
+                  className="min-h-[40px] px-4 py-2 bg-surface-raised text-text-secondary hover:text-text-primary rounded-xl text-[12px] font-bold hover:bg-border-subtle transition-colors border border-border-subtle shadow-sm cursor-pointer"
                 >
                   Replay
+                </button>
+              }
+            />
+            <SettingItem
+              icon={RotateCcw}
+              title="Reset Checklists & Tips"
+              description="Bring back dismissed getting-started checklists and screen hints"
+              action={
+                <button
+                  type="button"
+                  disabled={resettingTips}
+                  onClick={handleResetOnboardingHints}
+                  className="min-h-[40px] px-4 py-2 bg-surface-raised text-text-secondary hover:text-text-primary rounded-xl text-[12px] font-bold hover:bg-border-subtle transition-colors border border-border-subtle shadow-sm cursor-pointer disabled:opacity-50"
+                >
+                  {resettingTips ? "Resetting..." : "Reset"}
                 </button>
               }
             />

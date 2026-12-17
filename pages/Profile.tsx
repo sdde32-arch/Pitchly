@@ -25,8 +25,13 @@ import {
   Compass,
   Copy,
   Mail,
+  CheckCircle2,
+  KeyRound,
+  RefreshCw,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { sendEmailVerification, sendPasswordResetEmail } from "firebase/auth";
+import { auth } from "../lib/firebase";
 import {
   SUPPORT_EMAIL,
   getSupportMailto,
@@ -36,12 +41,21 @@ import {
 
 export const Profile: React.FC = () => {
   const navigate = useNavigate();
-  const { userProfile, signOut, user, updateProfile } = useUser();
+  const {
+    userProfile,
+    signOut,
+    user,
+    updateProfile,
+    emailVerified,
+    isPasswordUser,
+    refreshEmailVerified,
+  } = useUser();
   const { bookings } = useBooking();
   const { startWalkthrough } = useInteractiveWalkthrough();
 
   const [activeAlerts, setActiveAlerts] = useState<any[]>([]);
   const [loadingAlerts, setLoadingAlerts] = useState(false);
+  const [confirmRemoveAlertId, setConfirmRemoveAlertId] = useState<string | null>(null);
 
   // Modal active state: null | 'personal_info' | 'payment_methods' | 'notifications' | 'privacy_security' | 'help_support'
   const [activeModal, setActiveModal] = useState<string | null>(null);
@@ -59,14 +73,15 @@ export const Profile: React.FC = () => {
     slots: true,
     reminders: true,
     invites: true,
-    marketing: false,
   });
+  const [savingNotifs, setSavingNotifs] = useState(false);
 
-  // Privacy states
-  const [profileVisibility, setProfileVisibility] = useState("public");
-  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
+  // Privacy & Security states
+  const [profileVisibility, setProfileVisibility] = useState<"public" | "teams" | "private">("public");
+  const [savingPrivacy, setSavingPrivacy] = useState(false);
+  const [sendingVerification, setSendingVerification] = useState(false);
+  const [sendingReset, setSendingReset] = useState(false);
+  const [checkingVerified, setCheckingVerified] = useState(false);
 
   // Help & Support faq index
   const [faqOpenIndex, setFaqOpenIndex] = useState<number | null>(null);
@@ -109,6 +124,12 @@ export const Profile: React.FC = () => {
       setEditEmail(userProfile.email || "");
       setEditBio(userProfile.bio || "");
       setEditAvatarId(userProfile.avatarId || "avatar_01");
+      setNotifPreferences({
+        slots: userProfile.notificationPrefs?.slots ?? true,
+        reminders: userProfile.notificationPrefs?.reminders ?? true,
+        invites: userProfile.notificationPrefs?.invites ?? true,
+      });
+      setProfileVisibility(userProfile.privacyPrefs?.visibility || "public");
     }
   }, [userProfile, activeModal]);
 
@@ -141,13 +162,87 @@ export const Profile: React.FC = () => {
     }
   };
 
-  const handleSaveNotifs = () => {
-    setActiveModal(null);
+  const handleSaveNotifs = async () => {
+    setSavingNotifs(true);
+    try {
+      await updateProfile({
+        notificationPrefs: {
+          ...userProfile?.notificationPrefs,
+          slots: notifPreferences.slots,
+          reminders: notifPreferences.reminders,
+          invites: notifPreferences.invites,
+        },
+      });
+      showToast("Notification preferences saved.", "success");
+      setActiveModal(null);
+    } catch (err) {
+      console.error("Error saving notification preferences:", err);
+      showToast("Could not save notification preferences.", "error");
+    } finally {
+      setSavingNotifs(false);
+    }
   };
 
-  const handleSavePrivacy = (e: React.FormEvent) => {
+  const handleSavePrivacy = async (e: React.FormEvent) => {
     e.preventDefault();
-    setActiveModal(null);
+    setSavingPrivacy(true);
+    try {
+      await updateProfile({
+        privacyPrefs: {
+          visibility: profileVisibility,
+        },
+      });
+      showToast("Privacy settings saved.", "success");
+      setActiveModal(null);
+    } catch (err) {
+      console.error("Error saving privacy settings:", err);
+      showToast("Could not save privacy settings.", "error");
+    } finally {
+      setSavingPrivacy(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!user || sendingVerification) return;
+    setSendingVerification(true);
+    try {
+      await sendEmailVerification(user);
+      showToast("Verification link sent to your email.", "success");
+    } catch (err: any) {
+      showToast(err?.message || "Could not send verification email right now.", "error");
+    } finally {
+      setSendingVerification(false);
+    }
+  };
+
+  const handleCheckVerification = async () => {
+    if (checkingVerified) return;
+    setCheckingVerified(true);
+    try {
+      const verified = await refreshEmailVerified();
+      showToast(
+        verified ? "Your email is verified." : "Not verified yet — check your inbox.",
+        verified ? "success" : "info"
+      );
+    } catch {
+      showToast("Could not refresh verification status.", "error");
+    } finally {
+      setCheckingVerified(false);
+    }
+  };
+
+  const handleSendPasswordReset = async () => {
+    const email = user?.email || userProfile?.email;
+    if (!email || sendingReset) return;
+    setSendingReset(true);
+    try {
+      await sendPasswordResetEmail(auth, email);
+      showToast(`Password reset link sent to ${email}.`, "success");
+    } catch (err: any) {
+      showToast(err?.message || "Could not send password reset email.", "error");
+    } finally {
+      setSendingReset(false);
+    }
   };
 
   return (
@@ -218,97 +313,97 @@ export const Profile: React.FC = () => {
           <div id="walkthrough-profile-hub" className="bg-surface-card border border-border-subtle rounded-2xl divide-y divide-border-subtle shadow-xs overflow-hidden scroll-mt-24">
             <button
               onClick={() => startWalkthrough()}
-              className="w-full p-4 flex items-center justify-between bg-primary-lime/5 hover:bg-primary-lime/10 transition-colors text-left cursor-pointer group"
+              className="w-full p-4 flex items-center justify-between gap-3 bg-primary-lime/5 hover:bg-primary-lime/10 transition-colors text-left cursor-pointer group"
             >
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-primary-lime/20 text-primary-lime flex items-center justify-center">
-                  <Compass size={16} className="group-hover:rotate-45 transition-transform" />
+              <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                <div className="w-9 h-9 rounded-xl bg-primary-lime/20 text-primary-lime flex items-center justify-center shrink-0">
+                  <Compass size={17} className="group-hover:rotate-45 transition-transform" />
                 </div>
-                <div>
-                  <span className="text-[13px] font-bold text-text-primary block">
+                <div className="min-w-0 flex-1">
+                  <span className="text-[13.5px] font-bold text-text-primary block leading-snug">
                     How it works
                   </span>
-                  <span className="text-[11px] text-primary-lime font-medium">
+                  <span className="text-xs text-primary-lime font-medium block mt-0.5 leading-snug">
                     A short guide to booking on Pitchly
                   </span>
                 </div>
               </div>
-              <ChevronRight size={16} className="text-primary-lime group-hover:translate-x-0.5 transition-transform" />
+              <ChevronRight size={17} className="text-primary-lime shrink-0 group-hover:translate-x-0.5 transition-transform" />
             </button>
 
             <button
               onClick={() => setActiveModal("personal_info")}
-              className="w-full p-4 flex items-center justify-between hover:bg-surface-raised transition-colors text-left cursor-pointer"
+              className="w-full p-4 flex items-center justify-between gap-3 hover:bg-surface-raised transition-colors text-left cursor-pointer"
             >
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-surface-raised flex items-center justify-center text-text-secondary">
-                  <User size={16} />
+              <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                <div className="w-9 h-9 rounded-xl bg-surface-raised flex items-center justify-center text-text-secondary shrink-0">
+                  <User size={17} />
                 </div>
-                <span className="text-[13px] font-bold text-text-primary">
+                <span className="text-[13.5px] font-bold text-text-primary truncate">
                   Personal Info
                 </span>
               </div>
-              <ChevronRight size={16} className="text-slate-400" />
+              <ChevronRight size={17} className="text-slate-400 shrink-0" />
             </button>
 
             <button
               onClick={() => setActiveModal("payment_methods")}
-              className="w-full p-4 flex items-center justify-between hover:bg-surface-raised transition-colors text-left cursor-pointer"
+              className="w-full p-4 flex items-center justify-between gap-3 hover:bg-surface-raised transition-colors text-left cursor-pointer"
             >
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-surface-raised flex items-center justify-center text-text-secondary">
-                  <CreditCard size={16} />
+              <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                <div className="w-9 h-9 rounded-xl bg-surface-raised flex items-center justify-center text-text-secondary shrink-0">
+                  <CreditCard size={17} />
                 </div>
-                <span className="text-[13px] font-bold text-text-primary">
+                <span className="text-[13.5px] font-bold text-text-primary truncate">
                   Payment Methods
                 </span>
               </div>
-              <ChevronRight size={16} className="text-slate-400" />
+              <ChevronRight size={17} className="text-slate-400 shrink-0" />
             </button>
 
             <button
               onClick={() => setActiveModal("notifications")}
-              className="w-full p-4 flex items-center justify-between hover:bg-surface-raised transition-colors text-left cursor-pointer"
+              className="w-full p-4 flex items-center justify-between gap-3 hover:bg-surface-raised transition-colors text-left cursor-pointer"
             >
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-surface-raised flex items-center justify-center text-text-secondary">
-                  <Bell size={16} />
+              <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                <div className="w-9 h-9 rounded-xl bg-surface-raised flex items-center justify-center text-text-secondary shrink-0">
+                  <Bell size={17} />
                 </div>
-                <span className="text-[13px] font-bold text-text-primary">
+                <span className="text-[13.5px] font-bold text-text-primary truncate">
                   Notifications
                 </span>
               </div>
-              <ChevronRight size={16} className="text-slate-400" />
+              <ChevronRight size={17} className="text-slate-400 shrink-0" />
             </button>
 
             <button
               onClick={() => setActiveModal("privacy_security")}
-              className="w-full p-4 flex items-center justify-between hover:bg-surface-raised transition-colors text-left cursor-pointer"
+              className="w-full p-4 flex items-center justify-between gap-3 hover:bg-surface-raised transition-colors text-left cursor-pointer"
             >
-              <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-full bg-surface-raised flex items-center justify-center text-text-secondary">
-                  <Shield size={18} />
+              <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                <div className="w-9 h-9 rounded-xl bg-surface-raised flex items-center justify-center text-text-secondary shrink-0">
+                  <Shield size={17} />
                 </div>
-                <span className="text-[13px] font-bold text-text-primary">
+                <span className="text-[13.5px] font-bold text-text-primary truncate">
                   Privacy & Security
                 </span>
               </div>
-              <ChevronRight size={18} className="text-slate-400" />
+              <ChevronRight size={17} className="text-slate-400 shrink-0" />
             </button>
 
             <button
               onClick={() => setActiveModal("help_support")}
-              className="w-full p-4 flex items-center justify-between hover:bg-surface-raised transition-colors text-left cursor-pointer"
+              className="w-full p-4 flex items-center justify-between gap-3 hover:bg-surface-raised transition-colors text-left cursor-pointer"
             >
-              <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-full bg-surface-raised flex items-center justify-center text-text-secondary">
-                  <HelpCircle size={18} />
+              <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                <div className="w-9 h-9 rounded-xl bg-surface-raised flex items-center justify-center text-text-secondary shrink-0">
+                  <HelpCircle size={17} />
                 </div>
-                <span className="text-[13px] font-bold text-text-primary">
+                <span className="text-[13.5px] font-bold text-text-primary truncate">
                   Help & Support
                 </span>
               </div>
-              <ChevronRight size={18} className="text-slate-400" />
+              <ChevronRight size={17} className="text-slate-400 shrink-0" />
             </button>
           </div>
 
@@ -339,28 +434,50 @@ export const Profile: React.FC = () => {
                           {alertItem.date} @ {alertItem.time}
                         </p>
                       </div>
-                      <button
-                        onClick={async () => {
-                          if (window.confirm("Cancel alert notification for this slot?")) {
-                            try {
-                              await slotAlertService.unsubscribe(
-                                user.uid,
-                                alertItem.pitchId,
-                                alertItem.date,
-                                alertItem.time
-                              );
-                              setActiveAlerts((prev) =>
-                                prev.filter((item) => item.id !== alertItem.id)
-                              );
-                            } catch (err) {
-                              console.error("Error removing subscription:", err);
-                            }
-                          }
-                        }}
-                        className="text-[12px] font-bold text-red-500 hover:text-red-600 p-2 bg-red-50 dark:bg-red-900/10 rounded-[8px]"
-                      >
-                        Remove
-                      </button>
+                      {confirmRemoveAlertId === alertItem.id ? (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmRemoveAlertId(null)}
+                            className="text-[11px] font-bold text-text-secondary hover:text-text-primary px-2.5 py-1.5 bg-surface-raised rounded-[8px] cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await slotAlertService.unsubscribe(
+                                  user.uid,
+                                  alertItem.pitchId,
+                                  alertItem.date,
+                                  alertItem.time
+                                );
+                                setActiveAlerts((prev) =>
+                                  prev.filter((item) => item.id !== alertItem.id)
+                                );
+                                showToast("Slot alert removed.", "success");
+                              } catch (err) {
+                                console.error("Error removing subscription:", err);
+                                showToast("Could not remove alert right now.", "error");
+                              } finally {
+                                setConfirmRemoveAlertId(null);
+                              }
+                            }}
+                            className="text-[11px] font-bold text-white bg-red-500 hover:bg-red-600 px-2.5 py-1.5 rounded-[8px] cursor-pointer"
+                          >
+                            Confirm
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRemoveAlertId(alertItem.id)}
+                          className="text-[12px] font-bold text-red-500 hover:text-red-600 p-2 bg-red-50 dark:bg-red-900/10 rounded-[8px] cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -580,69 +697,77 @@ export const Profile: React.FC = () => {
               </div>
 
               <div className="divide-y divide-slate-100 dark:divide-white/5">
-                <div className="py-2.5 flex justify-between items-center">
-                  <div>
-                    <h4 className="text-xs font-medium text-text-primary">
+                <div className="py-3 flex justify-between items-center gap-4">
+                  <div className="min-w-0 flex-1 text-left">
+                    <h4 className="text-xs font-semibold text-text-primary">
                       Slot availability alerts
                     </h4>
-                    <p className="text-[11px] text-slate-500">
-                      Immediate alert when subscribed slots free up.
+                    <p className="text-[11px] text-text-secondary mt-0.5 leading-relaxed">
+                      Get notified in-app when subscribed slots free up.
                     </p>
                   </div>
-                  <Toggle
-                    checked={notifPreferences.slots}
-                    onChange={() =>
-                      setNotifPreferences({ ...notifPreferences, slots: !notifPreferences.slots })
-                    }
-                  />
+                  <div className="shrink-0">
+                    <Toggle
+                      checked={notifPreferences.slots}
+                      onChange={() =>
+                        setNotifPreferences({ ...notifPreferences, slots: !notifPreferences.slots })
+                      }
+                    />
+                  </div>
                 </div>
 
-                <div className="py-2.5 flex justify-between items-center">
-                  <div>
-                    <h4 className="text-xs font-medium text-text-primary">
+                <div className="py-3 flex justify-between items-center gap-4">
+                  <div className="min-w-0 flex-1 text-left">
+                    <h4 className="text-xs font-semibold text-text-primary">
                       Kickoff reminders
                     </h4>
-                    <p className="text-[11px] text-slate-500">
-                      Alerts 2 hours before scheduled pitch games.
+                    <p className="text-[11px] text-text-secondary mt-0.5 leading-relaxed">
+                      Reminders ahead of your confirmed pitch games.
                     </p>
                   </div>
-                  <Toggle
-                    checked={notifPreferences.reminders}
-                    onChange={() =>
-                      setNotifPreferences({
-                        ...notifPreferences,
-                        reminders: !notifPreferences.reminders,
-                      })
-                    }
-                  />
+                  <div className="shrink-0">
+                    <Toggle
+                      checked={notifPreferences.reminders}
+                      onChange={() =>
+                        setNotifPreferences({
+                          ...notifPreferences,
+                          reminders: !notifPreferences.reminders,
+                        })
+                      }
+                    />
+                  </div>
                 </div>
 
                 {FEATURES.matchInvites && (
-                  <div className="py-2.5 flex justify-between items-center">
-                    <div>
-                      <h4 className="text-xs font-medium text-text-primary">
+                  <div className="py-3 flex justify-between items-center gap-4">
+                    <div className="min-w-0 flex-1 text-left">
+                      <h4 className="text-xs font-semibold text-text-primary">
                         Match invites
                       </h4>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[11px] text-text-secondary mt-0.5 leading-relaxed">
                         When other squads invite you to a game.
                       </p>
                     </div>
-                    <Toggle
-                      checked={notifPreferences.invites}
-                      onChange={() =>
-                        setNotifPreferences({ ...notifPreferences, invites: !notifPreferences.invites })
-                      }
-                    />
+                    <div className="shrink-0">
+                      <Toggle
+                        checked={notifPreferences.invites}
+                        onChange={() =>
+                          setNotifPreferences({ ...notifPreferences, invites: !notifPreferences.invites })
+                        }
+                      />
+                    </div>
                   </div>
                 )}
               </div>
 
               <div className="pt-2">
                 <button
+                  type="button"
+                  disabled={savingNotifs}
                   onClick={handleSaveNotifs}
-                  className="w-full py-2 rounded-full bg-primary-lime hover:bg-[#96E600] text-slate-950 text-xs font-medium transition-colors"
+                  className="w-full py-2.5 rounded-full bg-primary-lime hover:bg-[#96E600] text-slate-950 text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
                 >
-                  Save preferences
+                  {savingNotifs ? "Saving..." : "Save preferences"}
                 </button>
               </div>
             </div>
@@ -670,43 +795,109 @@ export const Profile: React.FC = () => {
                 </button>
               </div>
 
-              <form onSubmit={handleSavePrivacy} className="space-y-3">
+              <form onSubmit={handleSavePrivacy} className="space-y-3.5">
                 <div>
                   <label className="text-xs font-medium text-text-secondary block mb-1">
                     Profile visibility
                   </label>
                   <select
                     value={profileVisibility}
-                    onChange={(e) => setProfileVisibility(e.target.value)}
-                    className="w-full h-11 min-h-11 px-3 rounded-[10px] bg-surface-raised border border-border-subtle text-base"
+                    onChange={(e) =>
+                      setProfileVisibility(e.target.value as "public" | "teams" | "private")
+                    }
+                    className="w-full h-11 min-h-11 px-3 rounded-[10px] bg-surface-raised border border-border-subtle text-sm text-text-primary focus:outline-none focus:border-primary-lime"
                   >
                     <option value="public">Public (Searchable by all players)</option>
                     {FEATURES.squads && (
                       <option value="teams">Squads only (Teammates only)</option>
                     )}
-                    <option value="private">Hidden (Private profile)</option>
+                    <option value="private">Hidden (Removed from player directory)</option>
                   </select>
                 </div>
 
-                <div className="py-2 flex justify-between items-center border-t border-border-subtle">
-                  <div>
-                    <h4 className="text-xs font-medium text-text-primary">
-                      Two-factor login
-                    </h4>
-                    <p className="text-[11px] text-slate-500">Verify login via SMS code.</p>
+                {/* Account Security Controls */}
+                <div className="pt-3 border-t border-border-subtle space-y-2.5">
+                  <p className="text-xs font-semibold text-text-primary">Account security</p>
+
+                  {/* Email verification row */}
+                  <div className="p-3 rounded-xl bg-surface-raised border border-border-subtle space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-text-primary">
+                          Email verification
+                        </p>
+                        <p className="text-[11px] text-text-secondary truncate">
+                          {user?.email || userProfile?.email || "No email linked"}
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 inline-flex items-center gap-1 ${
+                          emailVerified
+                            ? "bg-[#22C55E]/15 text-[#15803D] dark:text-[#4ADE80]"
+                            : "bg-amber-500/15 text-amber-600 dark:text-amber-300"
+                        }`}
+                      >
+                        {emailVerified && <CheckCircle2 size={11} />}
+                        {emailVerified ? "Verified" : "Unverified"}
+                      </span>
+                    </div>
+                    {!emailVerified && user && (
+                      <div className="flex items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={sendingVerification}
+                          onClick={handleResendVerification}
+                          className="flex-1 py-1.5 px-3 rounded-lg bg-surface-card border border-border-subtle hover:border-primary-lime/50 text-[11px] font-bold text-text-primary cursor-pointer disabled:opacity-60"
+                        >
+                          {sendingVerification ? "Sending..." : "Send verification link"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={checkingVerified}
+                          onClick={handleCheckVerification}
+                          aria-label="Refresh verification status"
+                          className="py-1.5 px-2.5 rounded-lg bg-surface-card border border-border-subtle text-[11px] font-bold text-text-secondary hover:text-text-primary inline-flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                        >
+                          <RefreshCw size={12} className={checkingVerified ? "animate-spin" : ""} />
+                          <span>Refresh</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  <Toggle
-                    checked={twoFactorEnabled}
-                    onChange={() => setTwoFactorEnabled(!twoFactorEnabled)}
-                  />
+
+                  {/* Sign-in method & password reset */}
+                  <div className="p-3 rounded-xl bg-surface-raised border border-border-subtle flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-text-primary">
+                        {isPasswordUser ? "Password protection" : "Google Sign-In"}
+                      </p>
+                      <p className="text-[11px] text-text-secondary leading-snug">
+                        {isPasswordUser
+                          ? "Send a secure reset link to update your password."
+                          : "Protected by your Google account security settings."}
+                      </p>
+                    </div>
+                    {isPasswordUser && (
+                      <button
+                        type="button"
+                        disabled={sendingReset}
+                        onClick={handleSendPasswordReset}
+                        className="shrink-0 px-3 py-1.5 rounded-lg bg-surface-card border border-border-subtle hover:border-primary-lime/50 text-[11px] font-bold text-text-primary inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                      >
+                        <KeyRound size={12} />
+                        <span>{sendingReset ? "Sending..." : "Reset"}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="pt-2">
                   <button
                     type="submit"
-                    className="w-full py-2 rounded-full bg-primary-lime hover:bg-[#96E600] text-accent-text text-xs font-bold transition-colors"
+                    disabled={savingPrivacy}
+                    className="w-full py-2.5 rounded-full bg-primary-lime hover:bg-[#96E600] text-accent-text text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
                   >
-                    Save privacy settings
+                    {savingPrivacy ? "Saving..." : "Save privacy settings"}
                   </button>
                 </div>
               </form>
@@ -767,11 +958,11 @@ export const Profile: React.FC = () => {
                 {[
                   {
                     q: "How do slot alerts work?",
-                    a: "When a pitch slot you subscribed to is cancelled or released by another player, you receive an immediate SMS alert.",
+                    a: "When a pitch slot you subscribed to is cancelled or released by another player, it appears in your active slot alerts so you can grab it right away.",
                   },
                   {
                     q: "What is the cancellation policy?",
-                    a: "Cancellations made 12+ hours before kickoff receive an instant 100% refund.",
+                    a: "Unpaid holds and unconfirmed payments can be cancelled directly in Bookings. For confirmed or deposit-paid matches, message the Pitch Manager or contact Pitchly Support.",
                   },
                 ].map((faq, idx) => {
                   const isOpen = faqOpenIndex === idx;
@@ -856,6 +1047,18 @@ export const Profile: React.FC = () => {
                     </div>
                   )}
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveModal(null);
+                    navigate("/support");
+                  }}
+                  className="w-full py-2.5 px-4 rounded-xl bg-surface-raised hover:bg-border-subtle border border-border-subtle text-xs font-bold text-text-primary flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                >
+                  <MessageSquare size={14} className="text-primary-lime" />
+                  <span>Open Support Tickets & Help Center</span>
+                </button>
               </div>
             </div>
           </div>

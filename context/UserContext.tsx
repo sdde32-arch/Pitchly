@@ -82,7 +82,10 @@ export interface UserProfileData {
   onboardingCompletedAt?: string;
   onboarding?: {
     checklistDismissedAt?: string;
+    ownerChecklistDismissedAt?: string;
     viewedPitch?: boolean;
+    walkthroughCompletedAt?: string;
+    ownerWalkthroughCompletedAt?: string;
     tipsSeen?: Record<string, boolean>;
   };
   chatReadAt?: Record<string, string>;
@@ -92,6 +95,17 @@ export interface UserProfileData {
   isVerified?: boolean;
   termsAcceptedAt?: unknown;
   termsVersion?: string;
+  notificationPrefs?: {
+    slots?: boolean;
+    reminders?: boolean;
+    invites?: boolean;
+    push?: boolean;
+    sms?: boolean;
+    upcomingMatches?: boolean;
+  };
+  privacyPrefs?: {
+    visibility?: "public" | "teams" | "private";
+  };
 }
 
 export type UserRole =
@@ -174,7 +188,7 @@ function buildProfileFromData(firebaseUser: User, data: Record<string, any>): Us
     email: data.email || firebaseUser.email || "",
     phone: data.phone || "",
     avatar: data.avatar || firebaseUser.photoURL || "",
-    bio: data.bio || (isOwnerDoc ? "Turf Business Owner" : "Ready to play."),
+    bio: data.bio || (isOwnerDoc ? "Pitch Manager" : "Ready to play."),
     role: resolvedRole,
     roles: Array.isArray(data.roles)
       ? data.roles
@@ -192,6 +206,8 @@ function buildProfileFromData(firebaseUser: User, data: Record<string, any>): Us
     isVerified: data.isVerified === true,
     termsAcceptedAt: data.termsAcceptedAt,
     termsVersion: data.termsVersion,
+    notificationPrefs: data.notificationPrefs,
+    privacyPrefs: data.privacyPrefs,
   };
 }
 
@@ -284,7 +300,7 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
         phone: resolvedPhone,
         avatar: firebaseUser.photoURL || "",
         avatarId,
-        bio: isOwnerRole ? "Turf Business Owner" : "Ready to play.",
+        bio: isOwnerRole ? "Pitch Manager" : "Ready to play.",
         role: assignedRole,
         roles: isOwnerRole ? ["PLAYER", "OWNER"] : ["PLAYER"],
         hasCompletedOnboarding: false,
@@ -405,7 +421,7 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
         } catch (err) {
           console.error("Failed to upgrade Google player account to owner:", err);
           throw createFriendlyError(
-            "We signed you in, but couldn't upgrade your account to Pitch Owner. Please try again or upgrade in Settings.",
+            "We signed you in, but couldn't upgrade your account to Pitch Manager. Please try again or upgrade in Settings.",
             err
           );
         }
@@ -419,7 +435,7 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
         setUserProfile(upgradedProfile);
         setNeedsRoleChoice(false);
         setProfileLoading(false);
-        setAuthNotice("Your account has been upgraded to Pitch Owner.");
+        setAuthNotice("Your account has been upgraded to Pitch Manager.");
         try {
           localStorage.setItem("pitchly_last_user", JSON.stringify(upgradedProfile));
         } catch {}
@@ -563,7 +579,7 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
             localStorage.setItem("pitchly_last_user", JSON.stringify(profile));
           } catch {}
 
-          if (profile.name) {
+          if (profile.name && profile.privacyPrefs?.visibility !== "private") {
             userService
               .syncPublicProfile(user.uid, {
                 name: profile.name,
@@ -650,7 +666,16 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
       const docRef = doc(db, "users", user.uid);
       await setDoc(docRef, sanitizedData, { merge: true });
 
-      if (sanitizedData.name || sanitizedData.avatar || sanitizedData.avatarId) {
+      const nextVisibility =
+        sanitizedData.privacyPrefs?.visibility ?? userProfile?.privacyPrefs?.visibility ?? "public";
+      if (nextVisibility === "private") {
+        userService.removePublicProfile(user.uid).catch(console.warn);
+      } else if (
+        sanitizedData.name ||
+        sanitizedData.avatar ||
+        sanitizedData.avatarId ||
+        sanitizedData.privacyPrefs
+      ) {
         userService
           .syncPublicProfile(user.uid, {
             name: sanitizedData.name || userProfile?.name,

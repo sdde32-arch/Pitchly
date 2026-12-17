@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { OwnerService } from "../../services/owner";
+import { refundService } from "../../services/refundService";
+import { RefundRequest, RefundRequestStatus } from "../../types/firebase";
 import { useUser } from "../../context/UserContext";
 import {
   DollarSign,
@@ -14,6 +16,7 @@ import {
   ChevronRight,
   Info,
   AlertCircle,
+  AlertTriangle,
   Building,
   ShieldCheck,
   Smartphone,
@@ -21,19 +24,43 @@ import {
   Filter,
   Check,
   ExternalLink,
+  RotateCcw,
+  Loader2,
+  X,
+  Image as ImageIcon,
 } from "lucide-react";
 
 export const FinanceManager: React.FC = () => {
   const navigate = useNavigate();
-  const { loading: authLoading } = useUser();
+  const { user, userProfile, loading: authLoading } = useUser();
+  const ownerId = userProfile?.id || user?.uid || "";
   const [financials, setFinancials] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [filterMethod, setFilterMethod] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
 
+  // Refund Requests state
+  const [refundRequests, setRefundRequests] = useState<RefundRequest[]>([]);
+  const [activeRefundAction, setActiveRefundAction] = useState<{
+    request: RefundRequest;
+    targetStatus: RefundRequestStatus;
+  } | null>(null);
+  const [refundTxRefInput, setRefundTxRefInput] = useState("");
+  const [refundNotesInput, setRefundNotesInput] = useState("");
+  const [updatingRefund, setUpdatingRefund] = useState(false);
+  const [previewProofUrl, setPreviewProofUrl] = useState<string | null>(null);
+
   useEffect(() => {
     if (!authLoading) loadFinancials();
   }, [authLoading]);
+
+  useEffect(() => {
+    if (!ownerId) return;
+    const unsub = refundService.subscribeByOwner(ownerId, (list) => {
+      setRefundRequests(list);
+    });
+    return () => unsub();
+  }, [ownerId]);
 
   const loadFinancials = async () => {
     try {
@@ -44,6 +71,20 @@ export const FinanceManager: React.FC = () => {
       setLoading(false);
     }
   };
+
+  const rawTransactions: any[] = financials?.transactions || [];
+
+  // Count duplicate MoMo transaction references across distinct bookings
+  const txRefCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const txn of rawTransactions) {
+      const ref = String(txn.transactionRef || "").trim().toUpperCase();
+      if (ref.length >= 6) {
+        counts.set(ref, (counts.get(ref) || 0) + 1);
+      }
+    }
+    return counts;
+  }, [rawTransactions]);
 
   if (loading) {
     return (
@@ -66,7 +107,26 @@ export const FinanceManager: React.FC = () => {
   const airtelRevenue = financials?.airtelRevenue || 0;
   const cashRevenue = financials?.cashRevenue || 0;
 
-  const rawTransactions: any[] = financials?.transactions || [];
+  const handleConfirmRefundUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeRefundAction || updatingRefund) return;
+    setUpdatingRefund(true);
+    try {
+      await refundService.updateStatus(activeRefundAction.request.id, {
+        status: activeRefundAction.targetStatus,
+        ownerNotes: refundNotesInput.trim() || undefined,
+        refundTxRef: refundTxRefInput.trim() || undefined,
+        reviewedBy: ownerId,
+      });
+      setActiveRefundAction(null);
+      setRefundTxRefInput("");
+      setRefundNotesInput("");
+    } catch (err) {
+      console.error("Failed to update refund status:", err);
+    } finally {
+      setUpdatingRefund(false);
+    }
+  };
 
   const filteredTransactions = rawTransactions.filter((txn) => {
     const matchesMethod =
@@ -263,6 +323,122 @@ export const FinanceManager: React.FC = () => {
         </div>
       </div>
 
+      {/* PLAYER REFUND REQUESTS QUEUE */}
+      {refundRequests.length > 0 && (
+        <div className="bg-surface-card border border-border-subtle rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between gap-3 pb-3 border-b border-border-subtle">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-500 border border-amber-500/30 flex items-center justify-center shrink-0">
+                <RotateCcw size={17} />
+              </div>
+              <div>
+                <h3 className="text-sm sm:text-base font-extrabold text-text-primary tracking-tight">
+                  Player Refund Requests ({refundRequests.length})
+                </h3>
+                <p className="text-[11px] text-text-tertiary">
+                  Review player refund requests and log outbound Mobile Money refund references
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {refundRequests.map((req) => {
+              const isTerminal = req.status === "COMPLETED";
+              return (
+                <div
+                  key={req.id}
+                  className="rounded-xl bg-surface-raised/70 border border-border-subtle p-4 space-y-2.5"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-extrabold text-text-primary">
+                          {req.playerName}
+                        </span>
+                        <span className="text-xs font-mono font-bold text-primary-lime">
+                          UGX {req.amount.toLocaleString()}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                            req.status === "COMPLETED"
+                              ? "bg-[#22C55E]/15 text-[#22C55E] border-[#22C55E]/30"
+                              : req.status === "APPROVED"
+                              ? "bg-[#38BDF8]/15 text-[#38BDF8] border-[#38BDF8]/30"
+                              : req.status === "REJECTED"
+                              ? "bg-[#EF4444]/15 text-[#EF4444] border-[#EF4444]/30"
+                              : "bg-[#FACC15]/15 text-[#FACC15] border-[#FACC15]/30"
+                          }`}
+                        >
+                          {req.status}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-text-secondary">
+                        {req.pitchName} · Send to <strong className="text-text-primary">{req.network}</strong>{" "}
+                        <span className="font-mono">{req.momoPhone}</span>
+                      </p>
+                      <p className="text-xs text-text-primary pt-1">{req.reason}</p>
+                      {req.refundTxRef && (
+                        <p className="text-[11px] font-mono text-[#22C55E]">
+                          Outbound Refund Ref: {req.refundTxRef}
+                        </p>
+                      )}
+                      {req.ownerNotes && (
+                        <p className="text-[11px] text-text-secondary">
+                          Manager note: {req.ownerNotes}
+                        </p>
+                      )}
+                    </div>
+
+                    {!isTerminal && (
+                      <div className="flex items-center gap-2 flex-wrap shrink-0">
+                        {req.status === "PENDING" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRefundTxRefInput("");
+                              setRefundNotesInput(req.ownerNotes || "");
+                              setActiveRefundAction({ request: req, targetStatus: "APPROVED" });
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-[#38BDF8]/15 text-[#38BDF8] border border-[#38BDF8]/30 text-xs font-bold cursor-pointer hover:bg-[#38BDF8]/25"
+                          >
+                            Approve
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRefundTxRefInput(req.refundTxRef || "");
+                            setRefundNotesInput(req.ownerNotes || "");
+                            setActiveRefundAction({ request: req, targetStatus: "COMPLETED" });
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-primary-lime text-accent-text text-xs font-extrabold cursor-pointer hover:bg-[#96E600]"
+                        >
+                          Mark Refunded
+                        </button>
+                        {req.status !== "REJECTED" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRefundTxRefInput("");
+                              setRefundNotesInput(req.ownerNotes || "");
+                              setActiveRefundAction({ request: req, targetStatus: "REJECTED" });
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/30 text-xs font-bold cursor-pointer hover:bg-[#EF4444]/25"
+                          >
+                            Decline
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* REVENUE TRANSACTIONS LEDGER */}
       <div className="bg-surface-card border border-border-subtle rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
         {/* Ledger Header & Search */}
@@ -348,34 +524,179 @@ export const FinanceManager: React.FC = () => {
                       {txn.playerPhone ? ` (${txn.playerPhone})` : ""} · Kickoff: {txn.date} at {txn.time}
                     </p>
                     {txn.transactionRef && (
-                      <p className="text-[10px] text-text-tertiary font-mono">
-                        MoMo Ref / TxID: <span className="text-[#FACC15]">{txn.transactionRef}</span>
-                      </p>
+                      <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                        <p className="text-[10px] text-text-tertiary font-mono">
+                          MoMo Ref / TxID: <span className="text-[#FACC15]">{txn.transactionRef}</span>
+                        </p>
+                        {(txRefCounts.get(String(txn.transactionRef).trim().toUpperCase()) || 0) > 1 && (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/30">
+                            <AlertTriangle size={10} /> Duplicate TxID
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>
 
-                <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center border-t sm:border-t-0 pt-2 sm:pt-0 border-border-subtle/50 shrink-0 gap-1">
+                <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center border-t sm:border-t-0 pt-2 sm:pt-0 border-border-subtle/50 shrink-0 gap-1.5">
                   <span className="text-sm sm:text-base font-black text-text-primary">
                     +UGX {(txn.amount || 0).toLocaleString()}
                   </span>
-                  {txn.status === "PAYMENT_SUBMITTED" ? (
-                    <button
-                      onClick={() => navigate("/owner?tab=Bookings")}
-                      className="inline-flex items-center gap-1 text-[10px] font-bold text-primary-lime hover:underline cursor-pointer"
-                    >
-                      <span>Verify Booking</span>
-                      <ExternalLink size={10} />
-                    </button>
-                  ) : (
-                    <span className="text-[10px] text-text-tertiary">Direct Settlement</span>
-                  )}
+                  <div className="flex items-center gap-2 flex-wrap justify-end">
+                    {txn.paymentProofUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewProofUrl(txn.paymentProofUrl)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-surface-card hover:bg-border-subtle border border-border-subtle text-[10px] font-bold text-text-primary cursor-pointer transition-colors"
+                      >
+                        <ImageIcon size={11} className="text-primary-lime" />
+                        <span>Screenshot</span>
+                      </button>
+                    )}
+                    {txn.status === "PAYMENT_SUBMITTED" ? (
+                      <button
+                        onClick={() => navigate("/owner?tab=Bookings")}
+                        className="inline-flex items-center gap-1 text-[10px] font-bold text-primary-lime hover:underline cursor-pointer"
+                      >
+                        <span>Verify Booking</span>
+                        <ExternalLink size={10} />
+                      </button>
+                    ) : (
+                      <span className="text-[10px] text-text-tertiary">Direct Settlement</span>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}
           </div>
         )}
       </div>
+
+      {/* Refund Status Action Modal */}
+      {activeRefundAction && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setActiveRefundAction(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl bg-surface-card border border-border-subtle p-5 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-border-subtle">
+              <h3 className="text-sm font-extrabold text-text-primary">
+                {activeRefundAction.targetStatus === "COMPLETED"
+                  ? "Mark Refund Completed"
+                  : activeRefundAction.targetStatus === "APPROVED"
+                  ? "Approve Refund Request"
+                  : "Decline Refund Request"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setActiveRefundAction(null)}
+                className="p-1.5 rounded-lg bg-surface-raised text-text-secondary hover:text-text-primary cursor-pointer"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <div className="rounded-xl bg-surface-raised p-3 text-xs space-y-1">
+              <p className="font-bold text-text-primary">
+                {activeRefundAction.request.playerName} · UGX{" "}
+                {activeRefundAction.request.amount.toLocaleString()}
+              </p>
+              <p className="text-text-secondary">
+                {activeRefundAction.request.network} {activeRefundAction.request.momoPhone}
+              </p>
+            </div>
+
+            <form onSubmit={handleConfirmRefundUpdate} className="space-y-3">
+              {activeRefundAction.targetStatus === "COMPLETED" && (
+                <div>
+                  <label className="text-xs font-semibold text-text-secondary block mb-1">
+                    Outbound Mobile Money Refund Reference
+                  </label>
+                  <input
+                    type="text"
+                    value={refundTxRefInput}
+                    onChange={(e) => setRefundTxRefInput(e.target.value)}
+                    placeholder="e.g. MP260412.1234.A12345"
+                    required
+                    maxLength={64}
+                    className="w-full h-10 px-3 rounded-xl bg-surface-raised border border-border-subtle text-xs text-text-primary font-mono focus:outline-none focus:border-primary-lime"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="text-xs font-semibold text-text-secondary block mb-1">
+                  Note for Player (optional)
+                </label>
+                <textarea
+                  rows={3}
+                  value={refundNotesInput}
+                  onChange={(e) => setRefundNotesInput(e.target.value)}
+                  placeholder="Add transfer details or explanation..."
+                  maxLength={1000}
+                  className="w-full p-2.5 rounded-xl bg-surface-raised border border-border-subtle text-xs text-text-primary focus:outline-none focus:border-primary-lime resize-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveRefundAction(null)}
+                  className="px-3.5 py-2 rounded-xl bg-surface-raised text-text-secondary text-xs font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={updatingRefund}
+                  className="px-4 py-2 rounded-xl bg-primary-lime hover:bg-[#96E600] text-accent-text text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {updatingRefund && <Loader2 size={13} className="animate-spin" />}
+                  <span>Save Update</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* Payment Proof Screenshot Lightbox */}
+      {previewProofUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPreviewProofUrl(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-2xl bg-surface-card border border-border-subtle p-4 shadow-2xl space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-border-subtle">
+              <div className="flex items-center gap-2">
+                <ImageIcon size={16} className="text-primary-lime" />
+                <h3 className="text-sm font-extrabold text-text-primary">
+                  Deposit Payment Screenshot
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewProofUrl(null)}
+                className="p-1.5 rounded-lg bg-surface-raised text-text-secondary hover:text-text-primary cursor-pointer"
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <div className="rounded-xl overflow-hidden bg-surface-raised border border-border-subtle flex items-center justify-center max-h-[70vh]">
+              <img
+                src={previewProofUrl}
+                alt="Payment proof screenshot"
+                className="max-h-[70vh] w-auto object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

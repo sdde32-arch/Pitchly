@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
+import { isNativePlatform } from './utils/nativeBridge';
 
 // Performance boot marker for diagnosing initialization milestones
 if (typeof window !== 'undefined') {
@@ -14,8 +15,8 @@ if (typeof window !== 'undefined' && window.location.pathname === '/install' && 
   window.location.replace(`${window.location.origin}/#/install`);
 }
 
-// Register PWA Service Worker in production only; in development unregister and clear caches
-if (typeof window !== 'undefined') {
+// Register PWA Service Worker in web production only (Capacitor serves local bundled assets natively)
+if (typeof window !== 'undefined' && !isNativePlatform()) {
   if (import.meta.env.PROD) {
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {

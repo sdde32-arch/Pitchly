@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { syncNativeStatusBar } from './utils/nativeBridge';
 
 type Theme = 'light' | 'dark';
 
@@ -85,11 +86,12 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         root.classList.remove('light');
       }
 
-      // Update meta theme-color tag
+      // Update meta theme-color tag & native Android status bar
       const metaThemeColor = document.querySelector('meta[name="theme-color"]');
       if (metaThemeColor) {
         metaThemeColor.setAttribute('content', theme === 'dark' ? '#0D0D0D' : '#F2F4EF');
       }
+      syncNativeStatusBar(theme);
 
       // Sync app favicons and apple-touch-icon with active theme
       const isLightTheme = theme === 'light';

@@ -233,7 +233,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
     if (
       !isOnboardingSuppressedPath &&
       userProfile &&
-      isOwner &&
       !isAdmin &&
       userProfile.hasCompletedOnboarding === false
     ) {
@@ -241,7 +240,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
     } else {
       setShowOnboarding(false);
     }
-  }, [userProfile, isOwner, isAdmin, isOnboardingSuppressedPath]);
+  }, [userProfile, isAdmin, isOnboardingSuppressedPath]);
   if (showOnboarding && !isOnboardingSuppressedPath) {
     return <RoleOnboarding onComplete={() => setShowOnboarding(false)} />;
   }
@@ -475,7 +474,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
       return { label: r === "super_admin" ? "Super Admin" : "Admin", color: "text-nav-admin", bg: "bg-nav-admin-tint", border: "border-nav-admin-border" };
     }
     if (r === "owner") {
-      return { label: "Pitch Owner", color: "text-nav-owner", bg: "bg-nav-owner-tint", border: "border-nav-owner-border" };
+      return { label: "Pitch Manager", color: "text-nav-owner", bg: "bg-nav-owner-tint", border: "border-nav-owner-border" };
     }
     if (r === "staff") {
       return { label: "Staff", color: "text-nav-owner", bg: "bg-nav-owner-tint", border: "border-nav-owner-border" };
@@ -537,6 +536,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
                   return (
                     <button
                       key={link.label}
+                      data-tour={`desktop-nav-${link.label.toLowerCase()}`}
                       onClick={() =>
                         navigate(link.search ? `${link.path}?${link.search}` : link.path)
                       }
@@ -596,7 +596,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
             <div
               onClick={() => navigate(isOwner ? "/owner-profile" : "/profile")}
               className="flex items-center justify-between p-2 rounded-xl bg-white/[0.04] border border-nav-border hover:border-nav-active-text/40 cursor-pointer transition-colors"
-              title={isOwner ? "Owner Business Profile & Banking" : "Player Profile & Stats"}
+              title={isOwner ? "Manager Account & Payout Settings" : "Player Profile & Stats"}
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-8 h-8 rounded-lg bg-white/[0.06] border border-nav-border flex items-center justify-center text-nav-text-muted shrink-0 overflow-hidden">
@@ -615,7 +615,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-nav-text truncate">
-                    {userProfile?.name || user?.displayName || (isOwner ? "Pitch Owner" : "Footballer")}
+                    {userProfile?.name || user?.displayName || (isOwner ? "Pitch Manager" : "Footballer")}
                   </p>
                   <p className="text-[10px] text-nav-text-muted truncate">
                     {user?.email || userProfile?.email || "Pitchly account"}
@@ -679,7 +679,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
               <button
                 onClick={() => navigate(isOwner ? "/owner-profile" : "/profile")}
                 className="w-11 h-11 rounded-full overflow-hidden border border-nav-border shrink-0 flex items-center justify-center bg-white/[0.06] cursor-pointer active:scale-95 transition-transform"
-                title={isOwner ? "Owner Business Profile & Banking" : "Player Profile & Stats"}
+                title={isOwner ? "Manager Account & Payout Settings" : "Player Profile & Stats"}
               >
                 <PlayerAvatar id={userProfile?.avatarId} className="w-full h-full" />
               </button>
@@ -776,7 +776,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
                 <div className="flex items-center justify-between pb-3.5 border-b border-nav-border">
                   <div>
                     <h3 className="text-sm font-extrabold text-nav-text tracking-tight">Facility Ops & Actions</h3>
-                    <p className="text-[11px] text-nav-text-muted">Quick access to all owner tools</p>
+                    <p className="text-[11px] text-nav-text-muted">Quick access to all manager tools</p>
                   </div>
                   <button
                     onClick={() => setShowOwnerMoreMenu(false)}
@@ -890,7 +890,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
                       <Compass size={16} />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-nav-text truncate">Owner Guide</p>
+                      <p className="text-xs font-bold text-nav-text truncate">Manager Guide</p>
                       <p className="text-[10px] text-nav-text-muted truncate">Short lessons</p>
                     </div>
                   </button>

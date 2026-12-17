@@ -6,7 +6,7 @@ async function startServer() {
   const app = express();
   const PORT = 3000;
 
-  app.use(express.json());
+  app.use(express.json({ limit: '256kb' }));
 
   // API Route for AI Chat / Insights
   app.post('/api/ai', async (req, res) => {
@@ -51,6 +51,15 @@ async function startServer() {
     res.setHeader('Service-Worker-Allowed', '/');
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.sendFile(swPath);
+  });
+
+  // Serve Android Digital Asset Links for Play Store TWA verification
+  app.get('/.well-known/assetlinks.json', (req, res) => {
+    const assetLinksPath = process.env.NODE_ENV === 'production'
+      ? path.join(process.cwd(), 'dist', '.well-known', 'assetlinks.json')
+      : path.join(process.cwd(), 'public', '.well-known', 'assetlinks.json');
+    res.setHeader('Content-Type', 'application/json');
+    res.sendFile(assetLinksPath);
   });
 
   // Vite middleware for development

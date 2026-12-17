@@ -285,8 +285,8 @@ export const Install: React.FC = () => {
             <h1 className="text-2xl sm:text-3xl font-black text-text-primary tracking-tight">
               Pitchly
             </h1>
-            <p className="text-text-secondary text-xs sm:text-sm mt-1 max-w-md mx-auto leading-relaxed">
-              The ultimate football ecosystem. Discover turfs, book matches, manage teams, and challenge other squads.
+            <p className="text-text-secondary text-xs sm:text-sm mt-1.5 max-w-md mx-auto leading-relaxed">
+              Discover verified Kampala football pitches, check live hourly slots, and book directly with Mobile Money.
             </p>
           </div>
 
@@ -569,34 +569,40 @@ export const Install: React.FC = () => {
 
         {/* 4. Why Install Pitchly? Features Showcase */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-          <div className="p-3.5 rounded-xl bg-surface-card border border-border-subtle space-y-1 text-center sm:text-left">
-            <div className="w-8 h-8 rounded-lg bg-primary-lime/10 text-primary-lime flex items-center justify-center mx-auto sm:mx-0 font-bold">
+          <div className="p-4 rounded-xl bg-surface-card border border-border-subtle flex sm:flex-col items-start gap-3 sm:gap-2 text-left">
+            <div className="w-9 h-9 rounded-lg bg-primary-lime/10 text-primary-lime flex items-center justify-center shrink-0 font-bold">
               <Zap size={16} />
             </div>
-            <h4 className="text-xs font-bold text-text-primary">Instant Launch</h4>
-            <p className="text-[11px] text-text-secondary leading-snug">
-              Launches instantly from your home screen without loading delays.
-            </p>
+            <div className="min-w-0 space-y-0.5">
+              <h4 className="text-xs font-bold text-text-primary">Instant Launch</h4>
+              <p className="text-xs text-text-secondary leading-relaxed">
+                Opens straight from your home screen without waiting on browser tabs.
+              </p>
+            </div>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-surface-card border border-border-subtle space-y-1 text-center sm:text-left">
-            <div className="w-8 h-8 rounded-lg bg-primary-lime/10 text-primary-lime flex items-center justify-center mx-auto sm:mx-0 font-bold">
+          <div className="p-4 rounded-xl bg-surface-card border border-border-subtle flex sm:flex-col items-start gap-3 sm:gap-2 text-left">
+            <div className="w-9 h-9 rounded-lg bg-primary-lime/10 text-primary-lime flex items-center justify-center shrink-0 font-bold">
               <ShieldCheck size={16} />
             </div>
-            <h4 className="text-xs font-bold text-text-primary">Offline Support</h4>
-            <p className="text-[11px] text-text-secondary leading-snug">
-              Browse pitches, match vouchers, and tournament fixtures offline.
-            </p>
+            <div className="min-w-0 space-y-0.5">
+              <h4 className="text-xs font-bold text-text-primary">Offline Access</h4>
+              <p className="text-xs text-text-secondary leading-relaxed">
+                View cached Kampala pitches, bookings, and your Match Pass on weak signal.
+              </p>
+            </div>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-surface-card border border-border-subtle space-y-1 text-center sm:text-left">
-            <div className="w-8 h-8 rounded-lg bg-primary-lime/10 text-primary-lime flex items-center justify-center mx-auto sm:mx-0 font-bold">
+          <div className="p-4 rounded-xl bg-surface-card border border-border-subtle flex sm:flex-col items-start gap-3 sm:gap-2 text-left">
+            <div className="w-9 h-9 rounded-lg bg-primary-lime/10 text-primary-lime flex items-center justify-center shrink-0 font-bold">
               <Sparkles size={16} />
             </div>
-            <h4 className="text-xs font-bold text-text-primary">Native Feel</h4>
-            <p className="text-[11px] text-text-secondary leading-snug">
-              Immersive full-screen experience with no browser address bars.
-            </p>
+            <div className="min-w-0 space-y-0.5">
+              <h4 className="text-xs font-bold text-text-primary">App Experience</h4>
+              <p className="text-xs text-text-secondary leading-relaxed">
+                Clean full-screen layout without browser address bars getting in the way.
+              </p>
+            </div>
           </div>
         </div>
       </main>

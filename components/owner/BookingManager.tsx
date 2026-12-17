@@ -109,6 +109,10 @@ export const BookingManager: React.FC = () => {
   const [releasingBatch, setReleasingBatch] = useState(false);
   const [viewMode, setViewMode] = useState<"bookings" | "payments">("bookings");
   const [activePaymentBucket, setActivePaymentBucket] = useState<"SUBMITTED" | "CASH" | "UNPAID">("SUBMITTED");
+  const [conflictConfirmModal, setConflictConfirmModal] = useState<{
+    booking: Booking;
+    mode: "ACTION_CONFIRM" | "RESERVATION_CONFIRM";
+  } | null>(null);
 
   // Detect overlapping slot conflicts across active bookings
   const conflictingBookingIds = useMemo(() => {
@@ -250,7 +254,8 @@ export const BookingManager: React.FC = () => {
   const handleAction = async (
     booking: Booking,
     action: "CONFIRMED" | "CANCELLED" | "REJECTED" | "CHECKED_IN",
-    customReason?: string
+    customReason?: string,
+    skipConflictCheck = false
   ) => {
     if (action === "CONFIRMED") {
       if (bookingService.isPaymentCutoffPassed(booking)) {
@@ -270,15 +275,13 @@ export const BookingManager: React.FC = () => {
         });
         return;
       }
-      if (conflictingBookingIds.has(booking.id)) {
-        const proceed = window.confirm(
-          "Warning: Possible double booking detected! This booking overlaps with another active match on this pitch. Do you want to proceed and confirm anyway?"
-        );
-        if (!proceed) return;
+      if (!skipConflictCheck && conflictingBookingIds.has(booking.id)) {
+        setConflictConfirmModal({ booking, mode: "ACTION_CONFIRM" });
+        return;
       }
     }
     setProcessingId(booking.id);
-    const reasonToUse = customReason || rejectReason || (action === "REJECTED" ? "Payment rejected by facility owner" : "Booking cancelled");
+    const reasonToUse = customReason || rejectReason || (action === "REJECTED" ? "Payment rejected by Pitch Manager" : "Booking cancelled");
     
     const updates: Partial<Booking> = {
       status: action as BookingStatus,
@@ -409,7 +412,7 @@ export const BookingManager: React.FC = () => {
     return `https://wa.me/${intlDigits}`;
   };
 
-  const handleConfirmReservation = async (booking: Booking) => {
+  const handleConfirmReservation = async (booking: Booking, skipConflictCheck = false) => {
     if (isBookingStale(booking) || bookingService.isHoldExpired(booking)) {
       setToast({
         type: "error",
@@ -418,11 +421,9 @@ export const BookingManager: React.FC = () => {
       });
       return;
     }
-    if (conflictingBookingIds.has(booking.id)) {
-      const proceed = window.confirm(
-        "Warning: Possible double booking detected! This reservation overlaps with another active match on this pitch. Do you want to proceed and confirm anyway?"
-      );
-      if (!proceed) return;
+    if (!skipConflictCheck && conflictingBookingIds.has(booking.id)) {
+      setConflictConfirmModal({ booking, mode: "RESERVATION_CONFIRM" });
+      return;
     }
     setProcessingId(booking.id);
     try {
@@ -1555,7 +1556,7 @@ export const BookingManager: React.FC = () => {
                 onClick={async () => {
                   if (!declineModalBooking) return;
                   const isUnpaidHold = declineModalBooking.status === BookingStatus.TENTATIVE;
-                  const reasonToUse = customDeclineReason.trim() || selectedDeclineReason || "Declined by owner";
+                  const reasonToUse = customDeclineReason.trim() || selectedDeclineReason || "Declined by Pitch Manager";
                   setProcessingId(declineModalBooking.id);
                   try {
                     if (isUnpaidHold) {
@@ -1859,6 +1860,63 @@ export const BookingManager: React.FC = () => {
                   </>
                 )}
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Double-Booking Conflict Confirmation Modal */}
+      {conflictConfirmModal && (
+        <div
+          className="fixed inset-0 z-[135] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn"
+          onClick={() => setConflictConfirmModal(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl bg-surface-card border border-amber-500/40 p-5 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0 border border-amber-500/30">
+                <AlertTriangle size={20} />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-black text-text-primary">
+                  Possible Double Booking Detected
+                </h3>
+                <p className="text-xs text-text-secondary mt-1 leading-relaxed">
+                  This match for{" "}
+                  <strong className="text-text-primary">
+                    {conflictConfirmModal.booking.userName || "Player"}
+                  </strong>{" "}
+                  ({conflictConfirmModal.booking.date} at{" "}
+                  {conflictConfirmModal.booking.time || conflictConfirmModal.booking.slots?.[0] || ""}) overlaps
+                  with another active match on this pitch. Do you want to confirm it anyway?
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border-subtle">
+              <button
+                type="button"
+                onClick={() => setConflictConfirmModal(null)}
+                className="px-3.5 py-2 rounded-xl bg-surface-raised hover:bg-border-subtle text-text-secondary text-xs font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = conflictConfirmModal;
+                  setConflictConfirmModal(null);
+                  if (target.mode === "ACTION_CONFIRM") {
+                    handleAction(target.booking, "CONFIRMED", undefined, true);
+                  } else {
+                    handleConfirmReservation(target.booking, true);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-extrabold cursor-pointer"
+              >
+                Confirm Anyway
+              </button>
             </div>
           </div>
         </div>

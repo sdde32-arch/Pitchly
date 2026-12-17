@@ -126,44 +126,31 @@ export const PitchCardSkeleton: React.FC = () => {
 
 export const SmartDashboardSkeleton: React.FC = () => {
   return (
-    <div className="bg-surface-card rounded-2xl border border-border-subtle p-4.5 sm:p-6 shadow-xs space-y-5 select-none">
-      {/* Header Segmented Tabs */}
-      <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-3.5">
-        <div className="inline-flex p-1 rounded-xl bg-surface-raised border border-border-subtle gap-1">
-          <Skeleton className="h-7 w-28 rounded-lg" />
-          <Skeleton className="h-7 w-28 rounded-lg" />
-        </div>
-        <Skeleton className="hidden sm:block h-4 w-24 rounded-md" />
+    <div className="bg-surface-card rounded-2xl border border-border-subtle shadow-xs overflow-hidden select-none">
+      <div className="px-4 py-2.5 flex items-center justify-between gap-2 border-b border-border-subtle">
+        <Skeleton className="h-3.5 w-32 rounded-md" />
+        <Skeleton className="h-3 w-14 rounded-md" />
       </div>
 
-      {/* Main Ticket Area */}
-      <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-2 flex-1">
-            <div className="flex items-center gap-2">
-              <Skeleton className="h-5 w-28 rounded-full" />
-              <Skeleton className="h-4 w-36 rounded-md" />
-            </div>
-            <Skeleton className="h-6 w-56 rounded-lg" />
-            <Skeleton className="h-4 w-44 rounded-md" />
+      <div className="px-4 py-3 space-y-2.5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1.5 flex-1">
+            <Skeleton className="h-4 w-36 rounded-md" />
+            <Skeleton className="h-3 w-28 rounded-md" />
+            <Skeleton className="h-3 w-24 rounded-md" />
           </div>
 
-          {/* Countdown Clock Box */}
-          <div className="flex items-center gap-2 bg-surface-raised border border-border-subtle px-3.5 py-2.5 rounded-xl shrink-0">
-            <Skeleton className="h-8 w-8 rounded-lg" />
-            <Skeleton className="h-8 w-8 rounded-lg" />
-            <Skeleton className="h-8 w-8 rounded-lg" />
+          <div className="flex items-center gap-1 bg-surface-raised border border-border-subtle px-2 py-1.5 rounded-lg shrink-0">
+            <Skeleton className="h-6 w-5 rounded" />
+            <Skeleton className="h-6 w-5 rounded" />
+            <Skeleton className="h-6 w-5 rounded" />
           </div>
         </div>
 
-        {/* Action Buttons Row */}
-        <div className="grid grid-cols-2 gap-2.5 pt-3 border-t border-border-subtle">
-          <Skeleton className="h-10 rounded-xl" />
-          <Skeleton className="h-10 rounded-xl" />
+        <div className="grid grid-cols-2 gap-2 pt-2.5 border-t border-border-subtle">
+          <Skeleton className="h-8 rounded-lg" />
+          <Skeleton className="h-8 rounded-lg" />
         </div>
-
-        {/* Weather Mini Bar */}
-        <Skeleton className="h-14 rounded-2xl" />
       </div>
     </div>
   );

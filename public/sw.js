@@ -1,7 +1,7 @@
 // Pitchly Progressive Web App Service Worker
 // Production App Shell Caching & Offline Resilience
 
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 const CACHE_NAME = `pitchly-app-shell-${CACHE_VERSION}`;
 
 const PRECACHE_ASSETS = [
@@ -143,4 +143,97 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
+});
+
+// Safe relative path guard for notification click targets
+function sanitizeTargetUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return '/';
+  const trimmed = rawUrl.trim();
+  if (trimmed.startsWith('/')) return trimmed;
+  try {
+    const parsed = new URL(trimmed, self.location.origin);
+    if (parsed.origin === self.location.origin) {
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    }
+  } catch {
+    // Fall back to root
+  }
+  return '/';
+}
+
+// Handle incoming Web Push events
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'Pitchly Update',
+    body: 'You have a new match or booking update.',
+    url: '/#/bookings',
+    tag: 'pitchly-alert',
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = {
+        title: String(parsed.title || payload.title).slice(0, 120),
+        body: String(parsed.body || payload.body).slice(0, 300),
+        url: sanitizeTargetUrl(parsed.url || payload.url),
+        tag: String(parsed.tag || payload.tag).slice(0, 64),
+      };
+    } catch {
+      const text = event.data.text();
+      if (text) payload.body = text.slice(0, 300);
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: '/icon-192.png',
+      badge: '/favicon-32x32.png',
+      tag: payload.tag,
+      renotify: true,
+      data: { url: payload.url },
+    })
+  );
+});
+
+// Handle client-initiated OS notification messages
+self.addEventListener('message', (event) => {
+  const data = event.data;
+  if (!data || data.type !== 'SHOW_NOTIFICATION' || !data.payload) return;
+  const { title, body, url, tag } = data.payload;
+  event.waitUntil(
+    self.registration.showNotification(String(title || 'Pitchly').slice(0, 120), {
+      body: String(body || '').slice(0, 300),
+      icon: '/icon-192.png',
+      badge: '/favicon-32x32.png',
+      tag: String(tag || 'pitchly-local').slice(0, 64),
+      renotify: true,
+      data: { url: sanitizeTargetUrl(url || '/#/bookings') },
+    })
+  );
+});
+
+// Focus or open the Pitchly app when a notification is clicked
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = sanitizeTargetUrl(event.notification?.data?.url || '/#/bookings');
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.focus();
+          if ('navigate' in client && targetUrl !== '/') {
+            return client.navigate(targetUrl).catch(() => client);
+          }
+          return client;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
+    })
+  );
 });

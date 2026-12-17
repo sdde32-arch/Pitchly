@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { useUser } from "../../context/UserContext";
 import { adminService } from "../../services/adminService";
+import { refundService } from "../../services/refundService";
+import { RefundRequest, RefundRequestStatus } from "../../types/firebase";
 import {
   Search,
   Filter,
@@ -21,6 +23,7 @@ import {
   ExternalLink,
   ChevronRight,
   Download,
+  RotateCcw,
 } from "lucide-react";
 
 export const PaymentDisputes: React.FC = () => {
@@ -41,14 +44,25 @@ export const PaymentDisputes: React.FC = () => {
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [expandedImage, setExpandedImage] = useState<string | null>(null);
+  const [refundRequests, setRefundRequests] = useState<RefundRequest[]>([]);
+  const [refundActionModal, setRefundActionModal] = useState<{
+    req: RefundRequest;
+    nextStatus: RefundRequestStatus;
+  } | null>(null);
+  const [refundNote, setRefundNote] = useState("");
+  const [refundTxRef, setRefundTxRef] = useState("");
 
   const fetchPayments = async () => {
     setLoading(true);
     try {
-      const { data, lastDoc: newLastDoc } = await adminService.listPaymentSubmissions();
+      const [{ data, lastDoc: newLastDoc }, allRefunds] = await Promise.all([
+        adminService.listPaymentSubmissions(),
+        refundService.listAll().catch(() => [] as RefundRequest[]),
+      ]);
       setPayments(data);
       setLastDoc(newLastDoc);
       setHasMore(data.length >= 50);
+      setRefundRequests(allRefunds);
     } catch (error) {
       console.error("Error fetching payments", error);
     } finally {
@@ -185,15 +199,49 @@ export const PaymentDisputes: React.FC = () => {
         action === "REFUND_PLAYER"
           ? "Refund Amount to Player"
           : action === "RELEASE_TO_OWNER"
-          ? "Release Funds to Turf Owner"
+          ? "Release Funds to Pitch Manager"
           : "Reject / Dismiss Dispute",
       description:
         action === "REFUND_PLAYER"
           ? "Approve the dispute in favor of the player and initiate a refund transaction."
           : action === "RELEASE_TO_OWNER"
-          ? "Disburse the reserved amount to the turf owner's wallet."
+          ? "Disburse the reserved amount to the Pitch Manager's account."
           : "Close dispute without financial adjustments.",
     });
+  };
+
+  const handleUpdateRefundRequest = async () => {
+    if (!refundActionModal || !user) return;
+    setIsUpdating(true);
+    try {
+      await refundService.updateStatus(refundActionModal.req.id, {
+        status: refundActionModal.nextStatus,
+        ownerNotes: refundNote.trim() || undefined,
+        refundTxRef: refundTxRef.trim() || undefined,
+        reviewedBy: user.uid,
+      });
+      setRefundRequests((prev) =>
+        prev.map((r) =>
+          r.id === refundActionModal.req.id
+            ? {
+                ...r,
+                status: refundActionModal.nextStatus,
+                ownerNotes: refundNote.trim() || r.ownerNotes,
+                refundTxRef: refundTxRef.trim() || r.refundTxRef,
+                updatedAt: new Date().toISOString(),
+              }
+            : r
+        )
+      );
+      showToast("success", `Refund request marked as ${refundActionModal.nextStatus}.`);
+      setRefundActionModal(null);
+      setRefundNote("");
+      setRefundTxRef("");
+    } catch (err: any) {
+      showToast("error", err?.message || "Failed to update refund request.");
+    } finally {
+      setIsUpdating(false);
+    }
   };
 
   const handleExportCSV = () => {
@@ -251,6 +299,81 @@ export const PaymentDisputes: React.FC = () => {
           <span>Export CSV</span>
         </button>
       </div>
+
+      {/* Player Refund Requests Admin Section */}
+      {refundRequests.length > 0 && (
+        <div className="bg-surface-card rounded-2xl p-4 sm:p-5 border border-border-subtle shadow-xs space-y-3">
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-border-subtle">
+            <div className="flex items-center gap-2">
+              <RotateCcw size={17} className="text-amber-500" />
+              <h2 className="text-sm sm:text-base font-extrabold text-text-primary">
+                Player Refund Requests ({refundRequests.length})
+              </h2>
+            </div>
+            <span className="text-xs font-bold text-amber-500">
+              {refundRequests.filter((r) => r.status === "PENDING").length} pending
+            </span>
+          </div>
+          <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+            {refundRequests.map((req) => (
+              <div
+                key={req.id}
+                className="p-3.5 rounded-xl bg-surface-raised border border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="space-y-0.5 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs sm:text-sm font-bold text-text-primary">
+                      {req.playerName} · {req.pitchName}
+                    </span>
+                    <span className="text-xs font-mono font-extrabold text-primary-lime">
+                      UGX {req.amount.toLocaleString()}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-card border border-border-subtle text-text-secondary">
+                      {req.status}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-text-secondary">
+                    {req.network} {req.momoPhone} · {req.reason}
+                  </p>
+                  {req.refundTxRef && (
+                    <p className="text-[10px] font-mono text-[#22C55E]">
+                      Refund Ref: {req.refundTxRef}
+                    </p>
+                  )}
+                </div>
+                {req.status !== "COMPLETED" && (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRefundNote(req.ownerNotes || "");
+                        setRefundTxRef(req.refundTxRef || "");
+                        setRefundActionModal({ req, nextStatus: "COMPLETED" });
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-primary-lime text-accent-text text-[11px] font-extrabold cursor-pointer"
+                    >
+                      Mark Refunded
+                    </button>
+                    {req.status !== "REJECTED" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRefundNote(req.ownerNotes || "");
+                          setRefundTxRef("");
+                          setRefundActionModal({ req, nextStatus: "REJECTED" });
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/30 text-[11px] font-bold cursor-pointer"
+                      >
+                        Reject
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Filter / Search Bar */}
       <div className="bg-surface-card rounded-2xl p-4 border border-border-subtle shadow-xs space-y-3">
@@ -319,7 +442,7 @@ export const PaymentDisputes: React.FC = () => {
                     Transaction &amp; Turf
                   </th>
                   <th className="p-3.5 text-[10px] font-bold uppercase tracking-wider text-text-secondary">
-                    Player / Owner
+                    Player / Manager
                   </th>
                   <th className="p-3.5 text-[10px] font-bold uppercase tracking-wider text-text-secondary">
                     Payment Method
@@ -484,7 +607,7 @@ export const PaymentDisputes: React.FC = () => {
                       disabled={isUpdating}
                       className="bg-primary-lime text-accent-text py-2 rounded-xl text-xs font-bold uppercase tracking-wider cursor-pointer"
                     >
-                      Release to Owner
+                      Release to Manager
                     </button>
                   </div>
                 </div>
@@ -524,7 +647,7 @@ export const PaymentDisputes: React.FC = () => {
                   </span>
                 </div>
                 <div className="flex justify-between border-b border-border-subtle pb-1.5">
-                  <span className="text-text-secondary">Owner / Pitch:</span>
+                  <span className="text-text-secondary">Manager / Pitch:</span>
                   <span className="font-bold text-text-primary">
                     {selectedPayment.turfName || "Pitch Venue"}
                   </span>
@@ -609,6 +732,79 @@ export const PaymentDisputes: React.FC = () => {
                 className="px-4 py-2 rounded-xl bg-primary-lime hover:bg-[#96E600] text-accent-text text-xs font-black transition-all shadow-md cursor-pointer disabled:opacity-50"
               >
                 {isUpdating ? "Processing..." : "Confirm Resolution"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Refund Request Action Modal */}
+      {refundActionModal && (
+        <div
+          className="fixed inset-0 z-[125] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setRefundActionModal(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl bg-surface-card border border-border-subtle p-5 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-border-subtle">
+              <h3 className="text-sm font-extrabold text-text-primary">
+                {refundActionModal.nextStatus === "COMPLETED"
+                  ? "Mark Refund Completed"
+                  : "Reject Refund Request"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setRefundActionModal(null)}
+                className="p-1 rounded-lg text-text-tertiary hover:text-text-primary cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {refundActionModal.nextStatus === "COMPLETED" && (
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-text-tertiary uppercase tracking-wider block">
+                  Outbound Refund MoMo Reference
+                </label>
+                <input
+                  type="text"
+                  value={refundTxRef}
+                  onChange={(e) => setRefundTxRef(e.target.value)}
+                  placeholder="Enter MoMo refund transaction ref..."
+                  className="w-full bg-surface-raised border border-border-subtle rounded-xl px-3 py-2 text-xs text-text-primary font-mono outline-none focus:border-primary-lime"
+                />
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-text-tertiary uppercase tracking-wider block">
+                Admin Notes
+              </label>
+              <textarea
+                value={refundNote}
+                onChange={(e) => setRefundNote(e.target.value)}
+                placeholder="Add resolution notes for the player and owner..."
+                className="w-full bg-surface-raised border border-border-subtle rounded-xl p-3 text-xs text-text-primary outline-none focus:border-primary-lime min-h-[80px]"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border-subtle">
+              <button
+                type="button"
+                onClick={() => setRefundActionModal(null)}
+                className="px-4 py-2 rounded-xl bg-surface-raised text-text-secondary text-xs font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isUpdating}
+                onClick={handleUpdateRefundRequest}
+                className="px-4 py-2 rounded-xl bg-primary-lime hover:bg-[#96E600] text-accent-text text-xs font-black cursor-pointer disabled:opacity-50"
+              >
+                {isUpdating ? "Saving..." : "Confirm"}
               </button>
             </div>
           </div>

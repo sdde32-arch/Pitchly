@@ -1,9 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Layout } from "../components/Layout";
 import { useBooking } from "../context/BookingContext";
 import { useUser } from "../context/UserContext";
 import { chatService } from "../services/chatService";
-import { ArrowLeft, ChevronLeft, MapPin, AlertTriangle, ShieldAlert, ShieldCheck, User, Calendar, Trophy, Trash2, Loader2, CheckCircle2, X, MessageSquare, Phone, QrCode, Clock } from "lucide-react";
+import { ArrowLeft, ChevronLeft, MapPin, AlertTriangle, ShieldAlert, ShieldCheck, User, Calendar, Trophy, Trash2, Loader2, CheckCircle2, X, MessageSquare, Phone, QrCode, Clock, RotateCcw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ReportModal } from "../components/ReportModal";
 import { ReportTargetType, BookingStatus } from "../types";
@@ -11,9 +11,12 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { BookingCardSkeleton } from "../components/ui/Skeleton";
 import { formatBookingDate, formatBookingTime } from "../lib/dateUtils";
 import { bookingService } from "../services/bookingService";
+import { refundService } from "../services/refundService";
+import { RefundRequest } from "../types/firebase";
 import { formatCutoffLabel, formatKampalaTime } from "../utils/paymentCutoff";
 import { PhotoPlaceholder } from "../components/ui/PhotoPlaceholder";
 import { getSupportMailto } from "../utils/contact";
+import { getBookingRefCode } from "../utils/matchPass";
 import { FEATURES } from "../config/features";
 
 const PLAYER_CANCELLABLE_STATUSES = new Set<string>([
@@ -44,7 +47,125 @@ export const Bookings: React.FC = () => {
     message: string;
   } | null>(null);
 
+  // Refund request workflow state
+  const [refundRequests, setRefundRequests] = useState<RefundRequest[]>([]);
+  const [refundModalBooking, setRefundModalBooking] = useState<any | null>(null);
+  const [refundNetwork, setRefundNetwork] = useState<"MTN" | "AIRTEL">("MTN");
+  const [refundPhone, setRefundPhone] = useState("");
+  const [refundReason, setRefundReason] = useState("");
+  const [submittingRefund, setSubmittingRefund] = useState(false);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setRefundRequests([]);
+      return;
+    }
+    const unsub = refundService.subscribeByPlayer(user.uid, (list) => {
+      setRefundRequests(list);
+    });
+    return () => unsub();
+  }, [user?.uid]);
+
+  const refundByBookingId = useMemo(() => {
+    const map: Record<string, RefundRequest> = {};
+    for (const req of refundRequests) {
+      if (!map[req.bookingId]) {
+        map[req.bookingId] = req;
+      }
+    }
+    return map;
+  }, [refundRequests]);
+
+  const computeRefundableAmount = (b: any): number => {
+    const total = Number(b.totalPrice || b.price || 0);
+    const deposit = Number(b.depositAmount || 0);
+    if (b.status === BookingStatus.DEPOSIT_PAID || b.bookingTier === "DEPOSIT") {
+      return deposit > 0 ? deposit : Math.round((total * 0.3) / 1000) * 1000;
+    }
+    return total;
+  };
+
+  const openRefundModal = (b: any) => {
+    setRefundModalBooking(b);
+    const method = String(b.paymentMethod || "").toUpperCase();
+    setRefundNetwork(method.includes("AIRTEL") ? "AIRTEL" : "MTN");
+    setRefundPhone(userProfile?.phone || b.playerPhone || "");
+    setRefundReason("");
+  };
+
+  const handleSubmitRefund = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user?.uid || !refundModalBooking || submittingRefund) return;
+    const amount = computeRefundableAmount(refundModalBooking);
+    const pitchId = refundModalBooking.pitchId || refundModalBooking.turfId || "";
+    const ownerId = refundModalBooking.ownerId || "";
+    if (!pitchId || !ownerId || amount <= 0) {
+      setFeedbackToast({
+        type: "error",
+        message: "This booking cannot be linked for a refund automatically. Please contact Support.",
+      });
+      setTimeout(() => setFeedbackToast(null), 4000);
+      return;
+    }
+
+    setSubmittingRefund(true);
+    try {
+      await refundService.createRequest({
+        bookingId: refundModalBooking.id,
+        pitchId,
+        pitchName: refundModalBooking.pitchName || refundModalBooking.turfName || "Pitch",
+        playerId: user.uid,
+        playerName: userProfile?.name || user.displayName || "Player",
+        ownerId,
+        amount,
+        reason: refundReason.trim(),
+        momoPhone: refundPhone.trim(),
+        network: refundNetwork,
+      });
+      setRefundModalBooking(null);
+      setFeedbackToast({
+        type: "success",
+        message: "Refund request submitted. The Pitch Manager and Pitchly team can now review it.",
+      });
+      setTimeout(() => setFeedbackToast(null), 4500);
+    } catch (err: any) {
+      setFeedbackToast({
+        type: "error",
+        message: err?.message || "Could not submit refund request.",
+      });
+      setTimeout(() => setFeedbackToast(null), 4000);
+    } finally {
+      setSubmittingRefund(false);
+    }
+  };
+
   const allBookings = bookings;
+  const releasedPendingIdsRef = useRef<Set<string>>(new Set());
+
+  // Background sweep for genuinely expired 15-minute pending-payment bookings (never inside render)
+  useEffect(() => {
+    for (const b of allBookings) {
+      const bAny = b as any;
+      const isPendingPayment =
+        b.status === BookingStatus.PENDING ||
+        b.status === BookingStatus.PENDING_PAYMENT ||
+        (b.status as any) === "temporarily_held";
+      if (
+        isPendingPayment &&
+        b.id &&
+        !releasedPendingIdsRef.current.has(b.id) &&
+        bookingService.isPendingBookingExpired(bAny)
+      ) {
+        releasedPendingIdsRef.current.add(b.id);
+        bookingService
+          .releasePendingBooking(
+            b.id,
+            "Payment window expired (15 minutes exceeded without completed payment)"
+          )
+          .catch(console.warn);
+      }
+    }
+  }, [allBookings]);
 
   const filteredBookings = allBookings.filter((b) => {
     const rawStatus = (b.status || "").toString().toUpperCase();
@@ -94,7 +215,7 @@ export const Bookings: React.FC = () => {
     if (!targetOwnerId) {
       setFeedbackToast({
         type: "error",
-        message: "This pitch owner cannot be messaged right now.",
+        message: "This Pitch Manager cannot be messaged right now.",
       });
       setTimeout(() => setFeedbackToast(null), 4000);
       return;
@@ -155,7 +276,7 @@ export const Bookings: React.FC = () => {
         type: "error",
         message:
           action === "CANCEL"
-            ? "Could not cancel this booking. Please contact the pitch owner or support."
+            ? "Could not cancel this booking. Please contact the Pitch Manager or support."
             : err?.message || "Failed to update booking.",
       });
     } finally {
@@ -264,22 +385,20 @@ export const Bookings: React.FC = () => {
                 const isHoldExpired = bookingService.isHoldExpired(bAny);
                 const isTentative = b.status === BookingStatus.TENTATIVE;
                 const isOpenTentative = isTentative && !isHoldExpired && b.status !== BookingStatus.PREEMPTED && b.status !== BookingStatus.CANCELLED;
-                const isPendingPayment = b.status === BookingStatus.PENDING || b.status === BookingStatus.PENDING_PAYMENT || (b.paymentStatus === 'UNPAID' && b.status !== BookingStatus.CONFIRMED);
+                const isPendingPayment =
+                  b.status === BookingStatus.PENDING ||
+                  b.status === BookingStatus.PENDING_PAYMENT ||
+                  (b.status as any) === "temporarily_held";
                 const isPendingExpired = isPendingPayment && bookingService.isPendingBookingExpired(bAny);
                 const remainingMs = isPendingPayment ? bookingService.getRemainingPaymentTimeMs(bAny) : 0;
                 const isPlayerCancellable = PLAYER_CANCELLABLE_STATUSES.has(String(b.status || ""));
                 const matchedTurf = turfs.find((t) => t.id === (b.pitchId || bAny.turfId));
                 const ownerContact = bAny.contactPhone || matchedTurf?.contactPhone || matchedTurf?.contactEmail;
-                const bookingRefCode = (b.id || "").slice(-6).toUpperCase();
+                const bookingRefCode = getBookingRefCode(b);
                 const supportCancelHref = getSupportMailto(
                   `Cancellation request for booking #${bookingRefCode}`,
                   `Hi Pitchly Support,\n\nPlease help me cancel booking #${bookingRefCode} at ${bAny.pitchName || bAny.turfName || "Football Pitch"} (${b.date} ${b.time}).\n`
                 );
-
-                // If expired in memory or Firestore, trigger background auto-release
-                if (isPendingExpired && b.status !== BookingStatus.CANCELLED) {
-                  bookingService.releasePendingBooking(b.id, 'Payment window expired (15 minutes exceeded without completed payment)').catch(console.warn);
-                }
 
                 return (
                 <div key={b.id} className="bg-surface-card rounded-2xl p-4 border border-border-subtle space-y-4 hover:border-[#383838] transition-all">
@@ -369,7 +488,7 @@ export const Bookings: React.FC = () => {
                           {(b as any).pitchName || (b as any).turfName || "Football Pitch"}
                         </h3>
                         <span className="shrink-0 text-[10px] font-mono font-bold text-text-tertiary bg-surface-raised px-1.5 py-0.5 rounded border border-border-subtle">
-                          #{(b.id || "").slice(-6).toUpperCase()}
+                          #{bookingRefCode}
                         </span>
                       </div>
                       
@@ -417,7 +536,7 @@ export const Bookings: React.FC = () => {
                         ) : (
                           <div className="flex items-center gap-1.5 text-[11px] text-[#FACC15] bg-[#FACC15]/10 px-2.5 py-1.5 rounded-md border border-[#FACC15]/20 mt-2">
                             <Clock size={12} className="shrink-0 text-amber-400" />
-                            <span>Waiting for the owner to confirm. Cancelled automatically at {formatCutoffLabel(bookingService.getPaymentCutoffMs(b))} if not confirmed.</span>
+                            <span>Waiting for the Pitch Manager to confirm. Cancelled automatically at {formatCutoffLabel(bookingService.getPaymentCutoffMs(b))} if not confirmed.</span>
                           </div>
                         )
                       ) : (b.status === BookingStatus.PENDING_PAYMENT && (b as any).bookingTier === 'DEPOSIT') ? (
@@ -431,6 +550,40 @@ export const Bookings: React.FC = () => {
                         <div className="flex items-center gap-1.5 text-[11px] text-[#EF4444] bg-[#EF4444]/10 px-2 py-1 rounded-md border border-[#EF4444]/20 mt-2">
                           <AlertTriangle size={12} className="shrink-0" />
                           <span className="truncate">{bAny.cancellationReason}</span>
+                        </div>
+                      )}
+
+                      {refundByBookingId[b.id] && (
+                        <div className="mt-2 rounded-lg border border-border-subtle bg-surface-raised px-2.5 py-2 text-[11px] space-y-0.5 text-left">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-text-primary flex items-center gap-1">
+                              <RotateCcw size={11} className="text-primary-lime" />
+                              Refund Request (UGX {refundByBookingId[b.id].amount.toLocaleString()})
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                refundByBookingId[b.id].status === "COMPLETED"
+                                  ? "bg-[#22C55E]/15 text-[#22C55E]"
+                                  : refundByBookingId[b.id].status === "APPROVED"
+                                  ? "bg-[#38BDF8]/15 text-[#38BDF8]"
+                                  : refundByBookingId[b.id].status === "REJECTED"
+                                  ? "bg-[#EF4444]/15 text-[#EF4444]"
+                                  : "bg-[#FACC15]/15 text-[#FACC15]"
+                              }`}
+                            >
+                              {refundByBookingId[b.id].status}
+                            </span>
+                          </div>
+                          {refundByBookingId[b.id].refundTxRef && (
+                            <p className="text-[10px] text-text-secondary font-mono">
+                              Refund MoMo Ref: {refundByBookingId[b.id].refundTxRef}
+                            </p>
+                          )}
+                          {refundByBookingId[b.id].ownerNotes && (
+                            <p className="text-[10px] text-text-secondary">
+                              Note: {refundByBookingId[b.id].ownerNotes}
+                            </p>
+                          )}
                         </div>
                       )}
                     </div>
@@ -448,11 +601,32 @@ export const Bookings: React.FC = () => {
                     <button
                       onClick={() => handleChatOwner(b)}
                       className="px-3 py-1.5 rounded-xl bg-surface-raised hover:bg-border-subtle border border-border-subtle text-text-primary text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95"
-                      title="Chat with Pitch Owner/Manager"
+                      title="Chat with Pitch Manager"
                     >
                       <MessageSquare size={13} className="text-primary-lime" />
                       <span>Chat Host</span>
                     </button>
+
+                    {/* Structured Refund Request trigger for paid/deposit/payment-submitted bookings */}
+                    {!refundByBookingId[b.id] &&
+                      Boolean(b.ownerId) &&
+                      computeRefundableAmount(b) > 0 &&
+                      (b.status === BookingStatus.CONFIRMED ||
+                        b.status === BookingStatus.DEPOSIT_PAID ||
+                        b.status === BookingStatus.PAYMENT_SUBMITTED ||
+                        b.status === BookingStatus.REJECTED ||
+                        b.status === BookingStatus.CANCELLED) &&
+                      (bAny.bookingTier !== "TENTATIVE" ||
+                        Boolean(bAny.paymentProofUrl || bAny.transactionRef || bAny.paymentStatus === "PAID" || bAny.paymentStatus === "PARTIAL" || bAny.paymentStatus === "SUBMITTED")) && (
+                        <button
+                          type="button"
+                          onClick={() => openRefundModal(b)}
+                          className="px-3 py-1.5 rounded-xl bg-surface-raised hover:bg-amber-500/15 hover:text-amber-500 border border-border-subtle text-text-secondary text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <RotateCcw size={13} />
+                          <span>Request Refund</span>
+                        </button>
+                      )}
 
                     {/* Preempted or Cancelled button to find new slot */}
                     {(b.status === BookingStatus.PREEMPTED || b.status === BookingStatus.CANCELLED) && (
@@ -515,13 +689,22 @@ export const Bookings: React.FC = () => {
                                 href={supportCancelHref}
                                 className="hover:text-primary-lime underline underline-offset-2 transition-colors"
                               >
-                                To cancel, contact the pitch owner or support
+                                To cancel, contact the Pitch Manager or support
                               </a>
                               {ownerContact ? ` (${ownerContact})` : ""}
                             </span>
                           </div>
                         )}
                       </>
+                    )}
+                    {activeTab === "completed" && b.status === BookingStatus.CHECKED_IN && (
+                      <button
+                        className="px-4 py-1.5 rounded-xl bg-primary-lime hover:bg-[#96E600] text-accent-text text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-95"
+                        onClick={() => navigate(`/booking-confirmation/${b.id}`)}
+                      >
+                        <QrCode size={13} />
+                        <span>View Pass</span>
+                      </button>
                     )}
                     {activeTab === "completed" && FEATURES.matchInvites && FEATURES.squads && (
                       <button 
@@ -577,7 +760,7 @@ export const Bookings: React.FC = () => {
                         className="w-full p-2.5 text-xs font-bold text-[#EF4444] hover:bg-border-subtle rounded-lg transition-colors flex items-center gap-2 cursor-pointer"
                       >
                         <User size={15} />
-                        <span>Report pitch owner (conduct, fraud)</span>
+                        <span>Report Pitch Manager (conduct, fraud)</span>
                       </button>
                     </div>
                   )}
@@ -632,6 +815,115 @@ export const Bookings: React.FC = () => {
                 {confirmModal.action === "CANCEL" ? "Yes, Cancel Slot" : "Yes, Delete"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Request Refund Modal */}
+      {refundModalBooking && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs animate-fadeIn"
+          onClick={() => setRefundModalBooking(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-surface-card border border-border-subtle rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 text-left"
+          >
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-border-subtle">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
+                  <RotateCcw size={18} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-text-primary">Request a Refund</h3>
+                  <p className="text-[11px] text-text-secondary">
+                    {refundModalBooking.pitchName || refundModalBooking.turfName} · UGX{" "}
+                    {computeRefundableAmount(refundModalBooking).toLocaleString()}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRefundModalBooking(null)}
+                className="p-1.5 rounded-lg bg-surface-raised text-text-secondary hover:text-text-primary cursor-pointer"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitRefund} className="space-y-3.5">
+              <div>
+                <label className="text-xs font-semibold text-text-secondary block mb-1.5">
+                  Refund Mobile Money Network
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(["MTN", "AIRTEL"] as const).map((net) => (
+                    <button
+                      key={net}
+                      type="button"
+                      onClick={() => setRefundNetwork(net)}
+                      className={`py-2.5 rounded-xl border text-xs font-extrabold cursor-pointer transition-colors ${
+                        refundNetwork === net
+                          ? "bg-primary-lime/15 border-primary-lime text-primary-lime"
+                          : "bg-surface-raised border-border-subtle text-text-secondary"
+                      }`}
+                    >
+                      {net === "MTN" ? "MTN MoMo" : "Airtel Money"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-text-secondary block mb-1.5">
+                  Mobile Money Phone Number
+                </label>
+                <input
+                  type="tel"
+                  value={refundPhone}
+                  onChange={(e) => setRefundPhone(e.target.value)}
+                  placeholder="e.g. 0772 123 456"
+                  required
+                  minLength={7}
+                  maxLength={30}
+                  className="w-full h-11 px-3 rounded-xl bg-surface-raised border border-border-subtle text-sm text-text-primary focus:outline-none focus:border-primary-lime"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-text-secondary block mb-1.5">
+                  Reason for Refund
+                </label>
+                <textarea
+                  rows={3}
+                  value={refundReason}
+                  onChange={(e) => setRefundReason(e.target.value)}
+                  placeholder="Explain why you are requesting a refund (e.g. rainout, venue issue, double transfer)..."
+                  required
+                  minLength={5}
+                  maxLength={1000}
+                  className="w-full p-3 rounded-xl bg-surface-raised border border-border-subtle text-xs sm:text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-primary-lime resize-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-border-subtle">
+                <button
+                  type="button"
+                  onClick={() => setRefundModalBooking(null)}
+                  className="px-4 py-2 rounded-xl bg-surface-raised text-text-secondary text-xs font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingRefund || refundReason.trim().length < 5 || refundPhone.trim().length < 7}
+                  className="px-4 py-2 rounded-xl bg-primary-lime hover:bg-[#96E600] text-accent-text text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {submittingRefund && <Loader2 size={13} className="animate-spin" />}
+                  <span>{submittingRefund ? "Submitting..." : "Submit Refund Request"}</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

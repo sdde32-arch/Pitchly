@@ -318,7 +318,7 @@ export const CreateMatchProposalModal: React.FC<CreateMatchProposalModalProps> =
             {isOwnerOrStaff && (
               <div className="bg-surface-raised rounded-2xl p-4 border border-border-subtle space-y-3">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-text-tertiary block">
-                  Pitch Owner &amp; Staff Options
+                  Pitch Manager &amp; Staff Options
                 </span>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

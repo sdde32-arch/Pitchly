@@ -115,6 +115,7 @@ export interface Booking {
   holdExpiresAt?: string;
   userId?: string;
   pitchName?: string;
+  playerName?: string;
   playerPhone?: string;
   playerEmail?: string;
   numberOfPlayers?: number;
@@ -124,6 +125,56 @@ export interface Booking {
   pitchFormat?: string;
   managerName?: string;
   contactPhone?: string;
+  checkedInAt?: string;
+  checkedInBy?: string;
+}
+
+export type SupportTicketCategory =
+  | 'BOOKING'
+  | 'PAYMENT_REFUND'
+  | 'PITCH_LISTING'
+  | 'ACCOUNT'
+  | 'OTHER';
+
+export type SupportTicketStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
+
+export interface SupportTicket {
+  id: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  userRole: string;
+  category: SupportTicketCategory;
+  subject: string;
+  message: string;
+  bookingId?: string;
+  status: SupportTicketStatus;
+  adminReply?: string;
+  resolvedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type RefundRequestStatus = 'PENDING' | 'APPROVED' | 'COMPLETED' | 'REJECTED';
+
+export interface RefundRequest {
+  id: string;
+  bookingId: string;
+  pitchId: string;
+  pitchName: string;
+  playerId: string;
+  playerName: string;
+  ownerId: string;
+  amount: number;
+  reason: string;
+  momoPhone: string;
+  network: 'MTN' | 'AIRTEL';
+  status: RefundRequestStatus;
+  ownerNotes?: string;
+  refundTxRef?: string;
+  reviewedBy?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /**

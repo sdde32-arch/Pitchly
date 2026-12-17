@@ -1,14 +1,11 @@
 import React, { useMemo, useState } from "react";
 import {
   Bell,
-  Calendar,
   ChevronDown,
   ChevronRight,
   ChevronUp,
-  Clock,
   CreditCard,
   LogIn,
-  MapPin,
   Navigation,
   RotateCcw,
   Ticket,
@@ -151,31 +148,34 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
       <section
         id="home-user-status-card"
         aria-label="Booking and refund status loading"
-        className="bg-surface-card border border-border-subtle rounded-[12px] px-3.5 py-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-between gap-3"
+        className="bg-surface-card border border-border-subtle rounded-2xl px-4 py-3 shadow-xs flex items-center justify-between gap-3"
       >
         <div className="space-y-1.5 flex-1">
-          <Skeleton className="h-3 w-28 rounded-[6px]" />
-          <Skeleton className="h-2.5 w-44 rounded-[6px]" />
+          <Skeleton className="h-3.5 w-32 rounded-md" />
+          <Skeleton className="h-3 w-48 rounded-md" />
         </div>
-        <Skeleton className="h-7 w-20 rounded-[7px]" />
+        <Skeleton className="h-8 w-24 rounded-lg" />
       </section>
     );
   }
 
-  // Ultra-compact single-row card when there are no active bookings, cancellations, or alerts
+  // Compact single-row card when there are no active bookings, cancellations, or alerts
   if (!hasAnyActivity) {
     return (
       <section
         id="home-user-status-card"
         aria-label="Your matchday status"
-        className="bg-surface-card border border-border-subtle rounded-[12px] px-3.5 py-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-between gap-2.5"
+        className="bg-surface-card border border-border-subtle rounded-2xl px-4 py-3 shadow-xs flex items-center justify-between gap-3"
       >
         <div className="min-w-0 space-y-0.5">
           <div className="flex items-center gap-1.5 min-w-0">
-            <h2 className="text-xs font-bold tracking-tight text-text-primary shrink-0">
+            <h2 className="font-display text-[13px] font-bold tracking-tight text-text-primary shrink-0">
               {userId ? "Matchday Status" : "Track Your Matches"}
             </h2>
-            <span className="text-[11px] font-medium text-text-tertiary tabular-nums truncate">
+            <span className="text-text-tertiary text-xs" aria-hidden="true">
+              ·
+            </span>
+            <span className="text-xs font-medium text-text-secondary tabular-nums truncate">
               {formatShortDate(selectedDate)}
               {!loadingPitches &&
                 ` · ${availablePitchesCount} ${
@@ -183,7 +183,7 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
                 }`}
             </span>
           </div>
-          <p className="text-[11px] text-text-secondary truncate">
+          <p className="text-xs text-text-secondary truncate">
             {userId
               ? "No upcoming bookings or cancellation updates."
               : "Sign in to view match passes, cutoffs, and refunds."}
@@ -195,10 +195,10 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
             <button
               type="button"
               onClick={onRequestLocation}
-              className="h-7 px-2 rounded-[7px] border border-border-subtle hover:bg-surface-raised text-[11px] font-semibold text-text-secondary hover:text-text-primary inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="h-8 px-2.5 rounded-lg border border-border-subtle hover:bg-surface-raised text-xs font-semibold text-text-secondary hover:text-text-primary inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               title="Enable GPS for nearby sorting"
             >
-              <Navigation size={11} className="text-primary-lime shrink-0" />
+              <Navigation size={12} className="text-primary-lime shrink-0" />
               <span className="hidden sm:inline">GPS</span>
             </button>
           )}
@@ -207,18 +207,18 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
             <button
               type="button"
               onClick={() => navigate("/bookings")}
-              className="h-7 px-2.5 rounded-[7px] bg-surface-raised hover:bg-border-subtle border border-border-subtle text-[11px] font-semibold text-text-primary inline-flex items-center gap-0.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="h-8 px-3 rounded-lg bg-surface-raised hover:bg-border-subtle border border-border-subtle text-xs font-semibold text-text-primary inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <span>Bookings</span>
-              <ChevronRight size={12} className="text-text-tertiary shrink-0" />
+              <span>My Bookings</span>
+              <ChevronRight size={13} className="text-text-tertiary shrink-0" />
             </button>
           ) : (
             <button
               type="button"
               onClick={() => navigate("/auth")}
-              className="h-7 px-2.5 rounded-[7px] bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="h-8 px-3 rounded-lg bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <LogIn size={11} className="shrink-0" />
+              <LogIn size={12} className="shrink-0" />
               <span>Sign In</span>
             </button>
           )}
@@ -231,23 +231,31 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
     <section
       id="home-user-status-card"
       aria-label="Your bookings, cancellations, and refund status"
-      className="bg-surface-card border border-border-subtle rounded-[12px] shadow-[0_1px_2px_rgba(0,0,0,0.04)] overflow-hidden"
+      className="bg-surface-card border border-border-subtle rounded-2xl shadow-xs overflow-hidden"
     >
-      {/* Compact Header */}
-      <div className="px-3.5 py-2 flex items-center justify-between gap-2 border-b border-border-subtle">
-        <h2 className="text-xs font-bold tracking-tight text-text-primary truncate">
-          Matchday Status
-        </h2>
+      {/* Aligned Compact Header */}
+      <div className="px-4 py-2.5 flex items-center justify-between gap-2 border-b border-border-subtle">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <h2 className="font-display text-[13px] font-bold tracking-tight text-text-primary truncate">
+            Matchday Status
+          </h2>
+          <span className="hidden sm:inline text-text-tertiary text-xs" aria-hidden="true">
+            ·
+          </span>
+          <span className="hidden sm:inline text-xs font-medium text-text-tertiary tabular-nums truncate">
+            {formatShortDate(selectedDate)}
+          </span>
+        </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
           {!isPreciseLocation && (
             <button
               type="button"
               onClick={onRequestLocation}
-              className="text-[11px] font-semibold text-text-secondary hover:text-text-primary inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="text-xs font-semibold text-text-secondary hover:text-text-primary inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               title="Use GPS location"
             >
-              <Navigation size={11} className="text-primary-lime shrink-0" />
+              <Navigation size={12} className="text-primary-lime shrink-0" />
               <span className="hidden sm:inline">GPS</span>
             </button>
           )}
@@ -255,17 +263,17 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
           <button
             type="button"
             onClick={() => navigate("/bookings")}
-            className="text-[11px] font-semibold text-text-secondary hover:text-text-primary inline-flex items-center gap-0.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="text-xs font-semibold text-text-secondary hover:text-text-primary inline-flex items-center gap-0.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <span>My Bookings</span>
-            <ChevronRight size={12} className="text-text-tertiary shrink-0" />
+            <ChevronRight size={13} className="text-text-tertiary shrink-0" />
           </button>
         </div>
       </div>
 
       {/* Section 1: Compact Cancellation & Refund Rows */}
       {visibleCancellations.length > 0 && (
-        <div className="divide-y divide-border-subtle bg-red-500/[0.025] dark:bg-red-500/[0.05]">
+        <div className="divide-y divide-border-subtle bg-red-500/[0.03] dark:bg-red-500/[0.05]">
           {visibleCancellations.map((item) => {
             const { booking } = item;
             const pitchLabel = booking.pitchName || booking.turfName || "Pitch";
@@ -273,12 +281,6 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
             const isDanger = item.severity === "danger";
             const isInfo = item.severity === "info";
             const refundShort = getRefundShortLabel(item.refundTone);
-
-            const dotClass = isInfo
-              ? "bg-emerald-500"
-              : isDanger
-              ? "bg-red-500"
-              : "bg-amber-500";
 
             const statusColorClass = isInfo
               ? "text-emerald-600 dark:text-primary-lime"
@@ -292,110 +294,123 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
                 : "text-amber-600 dark:text-amber-400";
 
             return (
-              <div key={item.alertKey} className="px-3.5 py-2.5 space-y-1.5">
-                {/* Line 1: Status + Date | Top-right Dismiss */}
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`}
-                      aria-hidden="true"
-                    />
-                    <span
-                      className={`text-[10px] font-bold uppercase tracking-wider truncate ${statusColorClass}`}
-                    >
-                      {item.title}
-                    </span>
-                  </div>
+              <div
+                key={item.alertKey}
+                className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+              >
+                {/* Left: Status, Venue, Schedule & Reason */}
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                      <span
+                        className={`text-xs font-bold shrink-0 ${statusColorClass}`}
+                      >
+                        {item.title}
+                      </span>
+                      <span className="text-text-tertiary text-xs" aria-hidden="true">
+                        ·
+                      </span>
+                      <h3 className="text-[13px] font-bold text-text-primary leading-snug truncate">
+                        {pitchLabel}
+                      </h3>
+                      <span className="text-text-tertiary text-xs" aria-hidden="true">
+                        ·
+                      </span>
+                      <span className="text-[11px] font-medium text-text-tertiary tabular-nums shrink-0">
+                        {formatShortDate(booking.date)}, {formatTimeDisplay(booking)}
+                      </span>
+                    </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-[11px] font-medium text-text-tertiary tabular-nums">
-                      {formatShortDate(booking.date)}, {formatTimeDisplay(booking)}
-                    </span>
                     {item.canDismiss && (
                       <button
                         type="button"
                         onClick={() => dismissAlert(item.alertKey)}
                         aria-label={`Dismiss ${item.title} notice for ${pitchLabel}`}
-                        className="w-5 h-5 -mr-0.5 rounded-[5px] text-text-tertiary hover:text-text-primary hover:bg-surface-raised inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                        className="sm:hidden w-7 h-7 -mr-1 rounded-lg text-text-tertiary hover:text-text-primary hover:bg-surface-raised inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
                       >
-                        <X size={12} />
+                        <X size={13} />
                       </button>
                     )}
                   </div>
+
+                  <p className="text-xs text-text-secondary leading-snug truncate">
+                    {item.reason}
+                  </p>
                 </div>
 
-                {/* Line 2: Venue & Reason Left | Refund Amount & Status Right */}
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="text-[13px] font-bold text-text-primary leading-snug truncate">
-                      {pitchLabel}
-                    </h3>
-                    <p className="text-[11px] text-text-secondary leading-snug line-clamp-1">
-                      {item.reason}
-                    </p>
-                  </div>
-
+                {/* Right: Refund Info + Compact Actions */}
+                <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
                   {(item.paidAmount > 0 || refundShort) && (
-                    <div className="text-right shrink-0">
+                    <div className="text-left sm:text-right shrink-0">
                       {item.paidAmount > 0 && (
-                        <p className="text-xs font-bold text-text-primary tabular-nums leading-snug">
+                        <p className="text-xs font-bold text-text-primary tabular-nums leading-tight">
                           {formatUgx(item.paidAmount)}
                         </p>
                       )}
                       {refundShort && (
-                        <p className={`text-[10.5px] font-semibold leading-snug ${refundColorClass}`}>
+                        <p className={`text-[11px] font-semibold leading-tight ${refundColorClass}`}>
                           {refundShort}
                         </p>
                       )}
                     </div>
                   )}
-                </div>
 
-                {/* Line 3: Compact Action Bar */}
-                <div className="flex items-center gap-1.5 pt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (pitchId) {
-                        navigate(`/turf/${pitchId}`);
-                      } else {
-                        onExplorePitches();
-                      }
-                    }}
-                    className="h-7 px-2.5 rounded-[7px] bg-surface-card hover:bg-surface-raised border border-border-subtle text-[11px] font-semibold text-text-primary inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <RotateCcw size={11} className="shrink-0" />
-                    <span>Rebook</span>
-                  </button>
-
-                  {(item.refundTone === "pending" || item.refundTone === "action") && (
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
-                      onClick={() => navigate("/support")}
-                      className="h-7 px-2.5 rounded-[7px] hover:bg-surface-raised border border-border-subtle text-[11px] font-semibold text-text-secondary hover:text-text-primary inline-flex items-center transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      onClick={() => {
+                        if (pitchId) {
+                          navigate(`/turf/${pitchId}`);
+                        } else {
+                          onExplorePitches();
+                        }
+                      }}
+                      className="h-8 px-2.5 rounded-lg bg-surface-card hover:bg-surface-raised border border-border-subtle text-xs font-semibold text-text-primary inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      Refund Help
+                      <RotateCcw size={12} className="shrink-0" />
+                      <span>Rebook</span>
                     </button>
-                  )}
 
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/booking-confirmation/${booking.id}`)}
-                    className="ml-auto h-7 px-1 text-[11px] font-semibold text-text-secondary hover:text-text-primary transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    Details
-                  </button>
+                    {(item.refundTone === "pending" || item.refundTone === "action") && (
+                      <button
+                        type="button"
+                        onClick={() => navigate("/support")}
+                        className="h-8 px-2.5 rounded-lg hover:bg-surface-raised border border-border-subtle text-xs font-semibold text-text-secondary hover:text-text-primary inline-flex items-center transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        Help
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/booking-confirmation/${booking.id}`)}
+                      className="h-8 px-1.5 text-xs font-semibold text-text-secondary hover:text-text-primary transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      Details
+                    </button>
+
+                    {item.canDismiss && (
+                      <button
+                        type="button"
+                        onClick={() => dismissAlert(item.alertKey)}
+                        aria-label={`Dismiss ${item.title} notice for ${pitchLabel}`}
+                        className="hidden sm:inline-flex w-7 h-7 rounded-lg text-text-tertiary hover:text-text-primary hover:bg-surface-raised items-center justify-center transition-colors cursor-pointer shrink-0"
+                      >
+                        <X size={13} />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             );
           })}
 
           {cancellationsAndRefunds.length > 2 && (
-            <div className="px-3.5 py-1.5">
+            <div className="px-4 py-1.5">
               <button
                 type="button"
                 onClick={() => navigate("/bookings")}
-                className="text-[11px] font-semibold text-primary-lime hover:underline cursor-pointer"
+                className="text-xs font-semibold text-primary-lime hover:underline cursor-pointer"
               >
                 View all {cancellationsAndRefunds.length} updates
               </button>
@@ -407,7 +422,7 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
       {/* Section 2: Compact Next Upcoming Booking */}
       {primaryUpcoming && (
         <div
-          className={`px-3.5 py-2.5 space-y-2 ${
+          className={`px-4 py-3 ${
             visibleCancellations.length > 0 ? "border-t border-border-subtle" : ""
           }`}
         >
@@ -425,13 +440,6 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
             const amountLabel =
               primaryUpcoming.balanceDue > 0 ? "Balance due" : "Total";
 
-            const dotClass =
-              primaryUpcoming.tone === "confirmed"
-                ? "bg-emerald-500"
-                : primaryUpcoming.tone === "hold"
-                ? "bg-sky-500"
-                : "bg-amber-500";
-
             const statusColorClass =
               primaryUpcoming.tone === "confirmed"
                 ? "text-emerald-600 dark:text-primary-lime"
@@ -447,77 +455,71 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
                 : "text-text-secondary";
 
             return (
-              <>
-                {/* Line 1: Status Left | Countdown Right */}
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`}
-                      aria-hidden="true"
-                    />
-                    <span
-                      className={`text-[10px] font-bold uppercase tracking-wider truncate ${statusColorClass}`}
-                    >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                {/* Left: Status, Venue, Date/Location & Cutoff */}
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                    <span className={`text-xs font-bold shrink-0 ${statusColorClass}`}>
                       {primaryUpcoming.statusLabel}
                     </span>
-                  </div>
-
-                  {relativeCountdown && (
-                    <span className="text-[11px] font-bold text-text-primary tabular-nums shrink-0">
-                      {relativeCountdown}
+                    <span className="text-text-tertiary text-xs" aria-hidden="true">
+                      ·
                     </span>
-                  )}
-                </div>
-
-                {/* Line 2: Venue & Schedule Left | Amount Right */}
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 space-y-0.5">
                     <h3 className="text-sm font-bold text-text-primary tracking-tight leading-snug truncate">
                       {pitchLabel}
                     </h3>
-
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-text-secondary">
-                      <span className="inline-flex items-center gap-1 tabular-nums shrink-0">
-                        <Calendar size={11} className="text-text-tertiary shrink-0" />
-                        <span>
-                          {formatShortDate(booking.date)}, {formatTimeDisplay(booking)}
+                    {relativeCountdown && (
+                      <>
+                        <span className="text-text-tertiary text-xs" aria-hidden="true">
+                          ·
                         </span>
-                      </span>
-
-                      {booking.location && (
-                        <span className="inline-flex items-center gap-1 text-text-tertiary min-w-0">
-                          <MapPin size={11} className="shrink-0" />
-                          <span className="truncate max-w-[180px] sm:max-w-[240px]">
-                            {booking.location}
-                          </span>
+                        <span className="text-xs font-semibold text-text-primary tabular-nums shrink-0">
+                          {relativeCountdown}
                         </span>
-                      )}
-                    </div>
+                      </>
+                    )}
                   </div>
 
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-text-secondary">
+                    <span className="tabular-nums shrink-0">
+                      {formatShortDate(booking.date)}, {formatTimeDisplay(booking)}
+                    </span>
+
+                    {booking.location && (
+                      <>
+                        <span className="text-text-tertiary" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className="text-text-tertiary truncate max-w-[180px] sm:max-w-[220px]">
+                          {booking.location}
+                        </span>
+                      </>
+                    )}
+
+                    {primaryUpcoming.helperNote && (
+                      <>
+                        <span className="text-text-tertiary" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className={`font-medium truncate ${helperColorClass}`}>
+                          {primaryUpcoming.helperNote}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Right: Amount + Action Buttons */}
+                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
                   {amountToShow > 0 && (
-                    <div className="text-right shrink-0">
-                      <p className="text-[13px] font-bold text-text-primary tabular-nums leading-snug">
+                    <div className="text-left sm:text-right shrink-0">
+                      <p className="text-[13px] font-bold text-text-primary tabular-nums leading-tight">
                         {formatUgx(amountToShow)}
                       </p>
-                      <p className="text-[10px] font-medium text-text-tertiary leading-snug">
+                      <p className="text-[11px] font-medium text-text-tertiary leading-tight">
                         {amountLabel}
                       </p>
                     </div>
-                  )}
-                </div>
-
-                {/* Line 3: Helper Note + Compact Action Buttons Shared Row */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5">
-                  {primaryUpcoming.helperNote ? (
-                    <p
-                      className={`text-[11px] font-medium flex items-center gap-1 min-w-0 ${helperColorClass}`}
-                    >
-                      <Clock size={11} className="shrink-0" />
-                      <span className="truncate">{primaryUpcoming.helperNote}</span>
-                    </p>
-                  ) : (
-                    <span className="hidden sm:block" />
                   )}
 
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -528,15 +530,15 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
                           onClick={() =>
                             navigate(`/booking-confirmation/${booking.id}?openUpgrade=true`)
                           }
-                          className="h-7 px-3 rounded-[7px] bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                          className="h-8 px-3 rounded-lg bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                         >
-                          <CreditCard size={12} className="shrink-0" />
+                          <CreditCard size={13} className="shrink-0" />
                           <span>Pay Now</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => navigate(`/booking-confirmation/${booking.id}`)}
-                          className="h-7 px-2.5 rounded-[7px] bg-surface-raised hover:bg-border-subtle border border-border-subtle text-[11px] font-semibold text-text-primary inline-flex items-center transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                          className="h-8 px-2.5 rounded-lg bg-surface-raised hover:bg-border-subtle border border-border-subtle text-xs font-semibold text-text-primary inline-flex items-center transition-colors cursor-pointer whitespace-nowrap shrink-0"
                         >
                           Details
                         </button>
@@ -545,25 +547,25 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
                       <button
                         type="button"
                         onClick={() => navigate(`/booking-confirmation/${booking.id}`)}
-                        className="h-7 px-3 rounded-[7px] bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        className="h-8 px-3 rounded-lg bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                       >
-                        <Ticket size={12} className="shrink-0" />
+                        <Ticket size={13} className="shrink-0" />
                         <span>View Pass</span>
                       </button>
                     )}
                   </div>
                 </div>
-              </>
+              </div>
             );
           })()}
 
           {/* Expandable Additional Upcoming Bookings */}
           {upcomingBookings.length > 1 && (
-            <div className="pt-1.5 border-t border-border-subtle/70">
+            <div className="mt-2.5 pt-2 border-t border-border-subtle/70">
               <button
                 type="button"
                 onClick={() => setShowMoreUpcoming((prev) => !prev)}
-                className="w-full py-0.5 flex items-center justify-between gap-2 text-[11px] font-semibold text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
+                className="w-full py-0.5 flex items-center justify-between gap-2 text-xs font-semibold text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
               >
                 <span className="tabular-nums">
                   +{upcomingBookings.length - 1} more upcoming{" "}
@@ -571,12 +573,12 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
                 </span>
                 <span className="inline-flex items-center gap-0.5 text-primary-lime font-bold">
                   <span>{showMoreUpcoming ? "Hide" : "Show"}</span>
-                  {showMoreUpcoming ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                  {showMoreUpcoming ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                 </span>
               </button>
 
               {showMoreUpcoming && (
-                <div className="mt-1 divide-y divide-border-subtle/70">
+                <div className="mt-1.5 divide-y divide-border-subtle/70">
                   {secondaryUpcoming.map((item) => {
                     const pitchLabel =
                       item.booking.pitchName || item.booking.turfName || "Booked Pitch";
@@ -594,11 +596,14 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
                         onClick={() =>
                           navigate(`/booking-confirmation/${item.booking.id}`)
                         }
-                        className="w-full py-1.5 flex items-center justify-between gap-3 text-left hover:bg-surface-raised/60 rounded-[7px] px-2 -mx-2 transition-colors cursor-pointer"
+                        className="w-full py-1.5 flex items-center justify-between gap-3 text-left hover:bg-surface-raised/60 rounded-lg px-2 -mx-2 transition-colors cursor-pointer"
                       >
-                        <div className="min-w-0 flex items-center gap-2 text-[11px]">
+                        <div className="min-w-0 flex items-center gap-1.5 text-xs">
                           <span className="font-bold text-text-primary truncate">
                             {pitchLabel}
+                          </span>
+                          <span className="text-text-tertiary" aria-hidden="true">
+                            ·
                           </span>
                           <span className="text-text-secondary tabular-nums shrink-0">
                             {formatShortDate(item.booking.date)},{" "}
@@ -606,10 +611,10 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
                           </span>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
-                          <span className={`text-[10.5px] font-semibold ${toneTextClass}`}>
+                          <span className={`text-[11px] font-semibold ${toneTextClass}`}>
                             {item.statusLabel}
                           </span>
-                          <ChevronRight size={12} className="text-text-tertiary shrink-0" />
+                          <ChevronRight size={13} className="text-text-tertiary shrink-0" />
                         </div>
                       </button>
                     );
@@ -618,7 +623,7 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
                     <button
                       type="button"
                       onClick={() => navigate("/bookings")}
-                      className="w-full pt-1.5 text-[11px] font-semibold text-primary-lime hover:underline text-left cursor-pointer"
+                      className="w-full pt-1.5 text-xs font-semibold text-primary-lime hover:underline text-left cursor-pointer"
                     >
                       View all {upcomingBookings.length} upcoming bookings
                     </button>
@@ -636,15 +641,15 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
           {displayedNotifications.map((notif) => (
             <div
               key={notif.id}
-              className="px-3.5 py-2 flex items-center justify-between gap-2"
+              className="px-4 py-2 flex items-center justify-between gap-2"
             >
               <button
                 type="button"
                 onClick={() => handleOpenNotification(notif)}
-                className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer group"
+                className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer group"
               >
-                <Bell size={12} className="text-primary-lime shrink-0" />
-                <p className="text-[11px] text-text-secondary truncate">
+                <Bell size={13} className="text-primary-lime shrink-0" />
+                <p className="text-xs text-text-secondary truncate">
                   <strong className="font-semibold text-text-primary group-hover:text-primary-lime transition-colors">
                     {notif.title || "Update"}:
                   </strong>{" "}
@@ -656,9 +661,9 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
                 type="button"
                 onClick={() => markNotificationRead(notif.id)}
                 aria-label="Mark update as read"
-                className="w-5 h-5 rounded-[5px] text-text-tertiary hover:text-text-primary hover:bg-surface-raised inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                className="w-6 h-6 rounded-lg text-text-tertiary hover:text-text-primary hover:bg-surface-raised inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
               >
-                <X size={11} />
+                <X size={12} />
               </button>
             </div>
           ))}

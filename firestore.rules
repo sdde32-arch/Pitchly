@@ -14,9 +14,14 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == userId;
     }
 
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
     function isAdmin() {
       return request.auth != null && (
         request.auth.uid == 'qC5nIOnLw3TdGko6OdStE7OvDBG3' ||
+        (request.auth.token.email == 'Sdde32@gmail.com' && request.auth.token.email_verified == true) ||
         request.auth.token.get('role', '') in ['admin', 'super_admin', 'ADMIN'] ||
         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') in ['admin', 'ADMIN', 'super_admin', 'SUPER_ADMIN'])
@@ -1336,6 +1341,122 @@ service cloud.firestore {
         isAdmin()
       );
       allow delete: if isAdmin();
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // IN-APP SUPPORT TICKETS
+    // Private to the submitting user and platform admins
+    // ─────────────────────────────────────────────────────────────
+    function isValidSupportTicket(d, ticketId) {
+      return isValidId(ticketId)
+        && d.keys().hasAll(['id', 'userId', 'userName', 'userEmail', 'userRole', 'category', 'subject', 'message', 'status', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['id', 'userId', 'userName', 'userEmail', 'userRole', 'category', 'subject', 'message', 'bookingId', 'status', 'adminReply', 'resolvedBy', 'createdAt', 'updatedAt'])
+        && d.id is string && d.id == ticketId
+        && d.userId is string && d.userId.size() > 0 && d.userId.size() <= 128
+        && d.userName is string && d.userName.size() <= 100
+        && d.userEmail is string && d.userEmail.size() <= 160
+        && d.userRole is string && d.userRole.size() <= 32
+        && d.category in ['BOOKING', 'PAYMENT_REFUND', 'PITCH_LISTING', 'ACCOUNT', 'OTHER']
+        && d.subject is string && d.subject.size() >= 3 && d.subject.size() <= 140
+        && d.message is string && d.message.size() >= 5 && d.message.size() <= 2000
+        && (!('bookingId' in d) || (d.bookingId is string && d.bookingId.size() <= 128))
+        && d.status in ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']
+        && (!('adminReply' in d) || (d.adminReply is string && d.adminReply.size() <= 2000))
+        && (!('resolvedBy' in d) || (d.resolvedBy is string && d.resolvedBy.size() <= 128))
+        && d.createdAt is string && d.createdAt.size() > 0 && d.createdAt.size() <= 64
+        && d.updatedAt is string && d.updatedAt.size() > 0 && d.updatedAt.size() <= 64;
+    }
+
+    match /supportTickets/{ticketId} {
+      allow get: if isAuthenticated() && isValidId(ticketId) && (
+        resource == null ||
+        resource.data.userId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isAuthenticated() && (
+        resource.data.userId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isAuthenticated()
+        && isValidSupportTicket(request.resource.data, ticketId)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'OPEN'
+        && !('adminReply' in request.resource.data)
+        && !('resolvedBy' in request.resource.data);
+      allow update: if isAdmin()
+        && isValidSupportTicket(request.resource.data, ticketId)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminReply', 'resolvedBy', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(ticketId);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // STRUCTURED REFUND REQUESTS
+    // Scoped strictly to booking player, pitch owner, and platform admins
+    // ─────────────────────────────────────────────────────────────
+    function isValidRefundRequest(d, refundId) {
+      return isValidId(refundId)
+        && d.keys().hasAll(['id', 'bookingId', 'pitchId', 'pitchName', 'playerId', 'playerName', 'ownerId', 'amount', 'reason', 'momoPhone', 'network', 'status', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['id', 'bookingId', 'pitchId', 'pitchName', 'playerId', 'playerName', 'ownerId', 'amount', 'reason', 'momoPhone', 'network', 'status', 'ownerNotes', 'refundTxRef', 'reviewedBy', 'createdAt', 'updatedAt'])
+        && d.id is string && d.id == refundId
+        && d.bookingId is string && d.bookingId.size() > 0 && d.bookingId.size() <= 128
+        && d.pitchId is string && d.pitchId.size() > 0 && d.pitchId.size() <= 128
+        && d.pitchName is string && d.pitchName.size() <= 140
+        && d.playerId is string && d.playerId.size() > 0 && d.playerId.size() <= 128
+        && d.playerName is string && d.playerName.size() <= 100
+        && d.ownerId is string && d.ownerId.size() > 0 && d.ownerId.size() <= 128
+        && d.amount is number && d.amount > 0 && d.amount <= 50000000
+        && d.reason is string && d.reason.size() >= 5 && d.reason.size() <= 1000
+        && d.momoPhone is string && d.momoPhone.size() >= 7 && d.momoPhone.size() <= 30
+        && d.network in ['MTN', 'AIRTEL']
+        && d.status in ['PENDING', 'APPROVED', 'COMPLETED', 'REJECTED']
+        && (!('ownerNotes' in d) || (d.ownerNotes is string && d.ownerNotes.size() <= 1000))
+        && (!('refundTxRef' in d) || (d.refundTxRef is string && d.refundTxRef.size() <= 64))
+        && (!('reviewedBy' in d) || (d.reviewedBy is string && d.reviewedBy.size() <= 128))
+        && d.createdAt is string && d.createdAt.size() > 0 && d.createdAt.size() <= 64
+        && d.updatedAt is string && d.updatedAt.size() > 0 && d.updatedAt.size() <= 64;
+    }
+
+    match /refundRequests/{refundId} {
+      allow get: if isAuthenticated() && isValidId(refundId) && (
+        resource == null ||
+        resource.data.playerId == request.auth.uid ||
+        resource.data.ownerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isAuthenticated() && (
+        resource.data.playerId == request.auth.uid ||
+        resource.data.ownerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isAuthenticated()
+        && isValidRefundRequest(request.resource.data, refundId)
+        && request.resource.data.playerId == request.auth.uid
+        && request.resource.data.status == 'PENDING'
+        && !('ownerNotes' in request.resource.data)
+        && !('refundTxRef' in request.resource.data)
+        && !('reviewedBy' in request.resource.data)
+        && exists(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId))
+        && (
+          get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.get('playerId', '') == request.auth.uid ||
+          get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.get('userId', '') == request.auth.uid
+        )
+        && get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.get('ownerId', '') == request.resource.data.ownerId;
+      allow update: if isAuthenticated()
+        && isValidRefundRequest(request.resource.data, refundId)
+        && (resource.data.ownerId == request.auth.uid || isAdmin())
+        && (resource.data.status != 'COMPLETED' || isAdmin())
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.bookingId == resource.data.bookingId
+        && request.resource.data.pitchId == resource.data.pitchId
+        && request.resource.data.playerId == resource.data.playerId
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.amount == resource.data.amount
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'ownerNotes', 'refundTxRef', 'reviewedBy', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(refundId);
     }
   }
 }

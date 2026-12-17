@@ -196,34 +196,37 @@ export const EmailVerificationBanner: React.FC<EmailVerificationBannerProps> = (
   return (
     <div
       role="status"
-      className="w-full bg-amber-50 dark:bg-amber-500/10 border-b border-amber-300/60 dark:border-amber-500/30 text-amber-950 dark:text-amber-100 z-40 shrink-0"
+      className="w-full bg-amber-500/[0.08] dark:bg-amber-500/[0.10] border-b border-amber-500/20 text-text-primary z-40 shrink-0"
     >
-      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-between gap-2 flex-nowrap overflow-hidden">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-between gap-2.5 flex-nowrap overflow-hidden">
         <div
-          className="flex items-center gap-1.5 min-w-0 flex-1"
+          className="flex items-center gap-2 min-w-0 flex-1"
           title={
             statusMessage
               ? statusMessage.text
-              : `Please verify your email. We sent a link to ${userEmail}.`
+              : `Verify your email. Link sent to ${userEmail}.`
           }
         >
           <Mail size={13} className="text-amber-600 dark:text-amber-400 shrink-0" />
-          <p className="text-[11px] font-medium leading-none truncate min-w-0">
+          <p className="text-xs font-medium leading-none truncate min-w-0 text-text-secondary">
             {statusMessage ? (
               <span
                 className={
                   statusMessage.type === "error"
-                    ? "text-red-700 dark:text-red-400 font-semibold"
-                    : "text-amber-800 dark:text-amber-200 font-semibold"
+                    ? "text-red-600 dark:text-red-400 font-semibold"
+                    : "text-amber-700 dark:text-amber-300 font-semibold"
                 }
               >
                 {statusMessage.text}
               </span>
             ) : (
               <>
-                <span className="hidden sm:inline">Verify your email — link sent to </span>
-                <span className="sm:hidden">Verify </span>
-                <strong className="font-bold">{userEmail}</strong>
+                <span className="font-semibold text-text-primary">Verify email</span>
+                <span className="mx-1.5 text-text-tertiary" aria-hidden="true">
+                  ·
+                </span>
+                <span className="hidden sm:inline">Link sent to </span>
+                <span className="font-medium text-text-primary">{userEmail}</span>
               </>
             )}
           </p>
@@ -234,11 +237,11 @@ export const EmailVerificationBanner: React.FC<EmailVerificationBannerProps> = (
             type="button"
             onClick={handleResend}
             disabled={isResending || cooldown > 0}
-            className="h-6 px-2 rounded-[6px] bg-amber-600 hover:bg-amber-700 text-white text-[10.5px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-6.5 px-2.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isResending ? (
               <>
-                <Loader2 size={10} className="animate-spin shrink-0" />
+                <Loader2 size={11} className="animate-spin shrink-0" />
                 <span>Sending</span>
               </>
             ) : cooldown > 0 ? (
@@ -252,11 +255,11 @@ export const EmailVerificationBanner: React.FC<EmailVerificationBannerProps> = (
             type="button"
             onClick={handleCheckVerified}
             disabled={isChecking}
-            className="h-6 px-2 rounded-[6px] bg-white/85 dark:bg-surface-card hover:bg-white dark:hover:bg-surface-raised border border-amber-400/50 text-amber-950 dark:text-text-primary text-[10.5px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+            className="h-6.5 px-2.5 rounded-lg bg-surface-card hover:bg-surface-raised border border-border-subtle text-text-primary text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
           >
             {isChecking ? (
               <>
-                <Loader2 size={10} className="animate-spin shrink-0" />
+                <Loader2 size={11} className="animate-spin shrink-0" />
                 <span>Checking</span>
               </>
             ) : (

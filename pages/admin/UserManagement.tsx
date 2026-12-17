@@ -329,7 +329,7 @@ export const UserManagement: React.FC = () => {
         </div>
         <div className="bg-surface-card rounded-xl p-3 border border-border-subtle">
           <span className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary block">
-            Pitch Owners
+            Pitch Managers
           </span>
           <span className="text-lg font-extrabold text-primary-lime">{totalOwners}</span>
         </div>

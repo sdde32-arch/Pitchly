@@ -18,6 +18,8 @@ import { Booking } from "../../types/firebase";
 import { MatchWeatherWidget } from "../weather/MatchWeatherWidget";
 import { SmartDashboardSkeleton } from "../ui/Skeleton";
 import { SITE_URL } from "../../utils/contact";
+import { MatchPassQr } from "../ui/MatchPassQr";
+import { getBookingRefCode } from "../../utils/matchPass";
 
 interface SmartDashboardProps {
   upcomingBooking?: Booking | null;
@@ -91,12 +93,12 @@ export const SmartDashboard: React.FC<SmartDashboardProps> = ({
   if (!upcomingBooking) {
     return (
       <div id="home-smart-dashboard" className="scroll-mt-24">
-        <div className="bg-surface-card rounded-[12px] border border-border-subtle px-3.5 py-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] flex items-center justify-between gap-2.5">
+        <div className="bg-surface-card rounded-2xl border border-border-subtle px-4 py-3 shadow-xs flex items-center justify-between gap-3">
           <div className="min-w-0 space-y-0.5">
-            <p className="text-xs font-bold text-text-primary truncate">
+            <p className="font-display text-[13px] font-bold tracking-tight text-text-primary truncate">
               No upcoming match pass
             </p>
-            <p className="text-[11px] text-text-secondary truncate">
+            <p className="text-xs text-text-secondary truncate">
               Book a pitch to unlock your kickoff pass
             </p>
           </div>
@@ -104,7 +106,7 @@ export const SmartDashboard: React.FC<SmartDashboardProps> = ({
             <button
               type="button"
               onClick={onExplorePitches}
-              className="h-7 px-2.5 rounded-[7px] bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="h-8 px-3 rounded-lg bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               Find pitch
             </button>
@@ -117,7 +119,7 @@ export const SmartDashboard: React.FC<SmartDashboardProps> = ({
   const pitchLabel = upcomingBooking.pitchName || upcomingBooking.turfName || "Booked Pitch";
   const timeLabel =
     upcomingBooking.timeSlot || upcomingBooking.time || upcomingBooking.slots?.[0] || "Time TBD";
-  const refCode = (upcomingBooking.bookingRef || upcomingBooking.id || "").slice(-8).toUpperCase();
+  const refCode = getBookingRefCode(upcomingBooking);
 
   const handleCopyMatchInvite = () => {
     const targetPitchId = upcomingBooking.pitchId || upcomingBooking.turfId;
@@ -132,57 +134,48 @@ export const SmartDashboard: React.FC<SmartDashboardProps> = ({
 
   return (
     <div id="home-smart-dashboard" className="scroll-mt-24">
-      <div className="bg-surface-card rounded-[12px] border border-border-subtle hover:border-border-prominent shadow-[0_1px_2px_rgba(0,0,0,0.04)] overflow-hidden transition-colors">
-        {/* Compact Header */}
-        <div className="px-3.5 py-2 flex items-center justify-between gap-2 border-b border-border-subtle">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <Radio size={12} className="text-primary-lime shrink-0" />
-            <h3 className="text-xs font-bold tracking-tight text-text-primary truncate">
-              Next Matchday Pass
-            </h3>
-          </div>
-          <span className="tabular-nums text-[10.5px] font-semibold text-text-tertiary shrink-0">
+      <div className="bg-surface-card rounded-2xl border border-border-subtle hover:border-border-prominent shadow-xs overflow-hidden transition-colors">
+        {/* Aligned Compact Header */}
+        <div className="px-4 py-2.5 flex items-center justify-between gap-2 border-b border-border-subtle">
+          <h3 className="font-display text-[13px] font-bold tracking-tight text-text-primary truncate">
+            Next Matchday Pass
+          </h3>
+          <span className="font-mono tabular-nums text-[11px] font-semibold text-text-tertiary shrink-0">
             #{refCode}
           </span>
         </div>
 
-        <div className="px-3.5 py-2.5 space-y-2.5">
-          <div className="flex items-start justify-between gap-2.5">
+        <div className="px-4 py-3 space-y-2.5">
+          <div className="flex items-start justify-between gap-3">
             <div className="space-y-0.5 min-w-0">
               <h3 id="heading-next-matchday" className="text-sm font-bold text-text-primary tracking-tight leading-snug truncate scroll-mt-24">
                 {pitchLabel}
               </h3>
 
-              <div className="flex items-center gap-1 text-[11px] text-text-secondary tabular-nums">
-                <Calendar size={11} className="text-text-tertiary shrink-0" />
-                <span className="truncate">
-                  {upcomingBooking.date || "Date TBD"}, {timeLabel}
-                </span>
-              </div>
+              <p className="text-xs text-text-secondary tabular-nums truncate">
+                {upcomingBooking.date || "Date TBD"}, {timeLabel}
+              </p>
 
-              <p className="text-[11px] text-text-tertiary flex items-center gap-1 truncate">
-                <MapPin size={11} className="shrink-0" />
-                <span className="truncate">
-                  {upcomingBooking.location || pitchLabel}
-                </span>
+              <p className="text-xs text-text-tertiary truncate">
+                {upcomingBooking.location || pitchLabel}
               </p>
             </div>
 
             {/* Compact Countdown Clock Display */}
-            <div className="flex items-center gap-1 bg-surface-raised border border-border-subtle px-2 py-1 rounded-[7px] shrink-0">
+            <div className="flex items-center gap-1 bg-surface-raised border border-border-subtle px-2 py-1.5 rounded-lg shrink-0">
               <div className="text-center min-w-[20px]">
                 <span className="tabular-nums text-xs font-bold text-text-primary block leading-none">{countdown.days}</span>
-                <span className="text-[8px] font-semibold text-text-tertiary uppercase mt-0.5 block">d</span>
+                <span className="text-[9px] font-medium text-text-tertiary mt-0.5 block">d</span>
               </div>
-              <span className="text-text-tertiary font-bold text-[10px] -mt-1.5">:</span>
+              <span className="text-text-tertiary font-bold text-[10px] -mt-2">:</span>
               <div className="text-center min-w-[20px]">
                 <span className="tabular-nums text-xs font-bold text-text-primary block leading-none">{String(countdown.hours).padStart(2, "0")}</span>
-                <span className="text-[8px] font-semibold text-text-tertiary uppercase mt-0.5 block">h</span>
+                <span className="text-[9px] font-medium text-text-tertiary mt-0.5 block">h</span>
               </div>
-              <span className="text-text-tertiary font-bold text-[10px] -mt-1.5">:</span>
+              <span className="text-text-tertiary font-bold text-[10px] -mt-2">:</span>
               <div className="text-center min-w-[20px]">
                 <span className="tabular-nums text-xs font-bold text-text-primary block leading-none">{String(countdown.minutes).padStart(2, "0")}</span>
-                <span className="text-[8px] font-semibold text-text-tertiary uppercase mt-0.5 block">m</span>
+                <span className="text-[9px] font-medium text-text-tertiary mt-0.5 block">m</span>
               </div>
             </div>
           </div>
@@ -198,22 +191,22 @@ export const SmartDashboard: React.FC<SmartDashboardProps> = ({
           )}
 
           {/* Compact Matchday Action Bar */}
-          <div className="flex items-center gap-1.5 pt-2 border-t border-border-subtle">
+          <div className="flex items-center gap-2 pt-2.5 border-t border-border-subtle">
             <button
               type="button"
               onClick={() => setShowMatchPassModal(true)}
-              className="flex-1 h-7 px-2.5 rounded-[7px] bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-[11px] font-bold transition-colors flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+              className="flex-1 h-8 px-3 rounded-lg bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              <QrCode size={12} />
+              <QrCode size={13} />
               <span>Digital Pass</span>
             </button>
 
             <button
               type="button"
               onClick={handleCopyMatchInvite}
-              className="flex-1 h-7 px-2.5 rounded-[7px] bg-surface-raised hover:bg-border-subtle border border-border-subtle text-[11px] font-semibold text-text-primary transition-colors flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+              className="flex-1 h-8 px-3 rounded-lg bg-surface-raised hover:bg-border-subtle border border-border-subtle text-xs font-semibold text-text-primary transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              {copiedLink ? <Check size={12} className="text-primary-lime" /> : <Share2 size={12} />}
+              {copiedLink ? <Check size={13} className="text-primary-lime" /> : <Share2 size={13} />}
               <span>{copiedLink ? "Copied" : "Share"}</span>
             </button>
           </div>
@@ -249,29 +242,18 @@ export const SmartDashboard: React.FC<SmartDashboardProps> = ({
                 </button>
               </div>
 
-              {/* QR Code Container */}
-              <div className="bg-white p-4 rounded-xl flex flex-col items-center justify-center space-y-2 text-neutral-900">
-                <div className="w-40 h-40 bg-neutral-900 rounded-lg flex items-center justify-center p-2 relative overflow-hidden">
-                  <div className="grid grid-cols-6 gap-1 w-full h-full opacity-90">
-                    {Array.from({ length: 36 }).map((_, i) => (
-                      <div
-                        key={i}
-                        className={`rounded-xs ${
-                          (i % 2 === 0 && i % 3 !== 0) || i === 0 || i === 5 || i === 30
-                            ? "bg-white"
-                            : "bg-neutral-800"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <div className="w-8 h-8 rounded-full bg-primary-lime text-accent-text flex items-center justify-center font-black text-xs shadow-md">
-                      PTC
-                    </div>
-                  </div>
-                </div>
-                <span className="font-mono text-xs font-bold tracking-widest text-neutral-700">#{refCode}</span>
-              </div>
+              {/* Scannable QR Code Container */}
+              <MatchPassQr
+                bookingId={upcomingBooking.id}
+                refCode={refCode}
+                size={168}
+                locked={
+                  upcomingBooking.status !== "CONFIRMED" &&
+                  upcomingBooking.status !== "DEPOSIT_PAID" &&
+                  upcomingBooking.status !== "CHECKED_IN"
+                }
+                lockedLabel="Activates when verified"
+              />
 
               {/* Pass details */}
               <div className="bg-surface-raised p-3 rounded-xl border border-border-subtle space-y-1.5 text-xs">

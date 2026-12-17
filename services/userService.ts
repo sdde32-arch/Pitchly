@@ -1,6 +1,6 @@
 import { User } from '../types/firebase';
 import { db } from '../lib/firebase';
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc, query, limit } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, limit } from 'firebase/firestore';
 
 export const userService = {
   // Define base collection name
@@ -57,6 +57,15 @@ export const userService = {
       );
     } catch (err) {
       console.warn("Failed to sync public profile in Firestore:", err);
+    }
+  },
+
+  async removePublicProfile(uid: string): Promise<void> {
+    if (!uid) return;
+    try {
+      await deleteDoc(doc(db, 'publicProfiles', uid));
+    } catch (err) {
+      console.warn("Failed to remove public profile from Firestore:", err);
     }
   },
 

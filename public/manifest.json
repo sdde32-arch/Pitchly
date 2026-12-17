@@ -2,13 +2,59 @@
   "id": "/",
   "name": "Pitchly",
   "short_name": "Pitchly",
-  "description": "Book and manage football pitches in Uganda",
+  "description": "Discover verified Kampala football pitches, check live hourly availability, and book directly with Mobile Money.",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["sports", "lifestyle"],
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait-primary",
   "background_color": "#0D0D0D",
   "theme_color": "#0D0D0D",
+  "prefer_related_applications": false,
+  "shortcuts": [
+    {
+      "name": "Find a Pitch",
+      "short_name": "Pitches",
+      "description": "Browse available Kampala football pitches",
+      "url": "/#/home",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "My Bookings",
+      "short_name": "Bookings",
+      "description": "View upcoming matches and Match Pass QR codes",
+      "url": "/#/bookings",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Manager Dashboard",
+      "short_name": "Manager Hub",
+      "description": "Manage today's pitch schedule and check-ins",
+      "url": "/#/owner",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
   "icons": [
     {
       "src": "/icon-192.png",

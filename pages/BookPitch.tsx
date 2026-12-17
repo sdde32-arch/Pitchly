@@ -548,7 +548,7 @@ export const BookPitch: React.FC = () => {
 
   const handleBookingSubmit = async () => {
     if (!hasValidPrice) {
-      setErrorMsg("This pitch does not have pricing configured yet. Please contact the facility owner.");
+      setErrorMsg("This pitch does not have pricing configured yet. Please contact the Pitch Manager.");
       return;
     }
     if (!user) {
@@ -578,7 +578,7 @@ export const BookPitch: React.FC = () => {
     }
     if (selectedTier !== 'TENTATIVE') {
       if (!pitchPaymentPhone) {
-        setErrorMsg("This pitch hasn't set up its payment number yet. Contact the pitch owner, or reserve and pay at the pitch.");
+        setErrorMsg("This pitch hasn't set up its payment number yet. Contact the Pitch Manager, or reserve and pay at the pitch.");
         return;
       }
       if ((paymentMethod === PaymentMethod.MTN || paymentMethod === PaymentMethod.AIRTEL) && !proofUrl && !isValidTransactionRef(transactionRef)) {
@@ -728,7 +728,7 @@ export const BookPitch: React.FC = () => {
 
   const handleNextStep = (nextStep: 1 | 2 | 3 | 4) => {
     if (!hasValidPrice) {
-      setErrorMsg("This pitch does not have pricing configured yet. Please contact the facility owner.");
+      setErrorMsg("This pitch does not have pricing configured yet. Please contact the Pitch Manager.");
       return;
     }
     if (nextStep > 1 && ownOpenReservationForSelectedSlot) {
@@ -793,10 +793,12 @@ export const BookPitch: React.FC = () => {
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] as const }}
-        className="w-full max-w-2xl mx-auto p-4 pb-40"
+        className={`w-full mx-auto p-4 pb-36 transition-[max-width] duration-200 ${
+          bookingStep === 2 ? "max-w-4xl" : "max-w-2xl"
+        }`}
       >
         {/* Header */}
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex items-center justify-between mb-6">
           <motion.button 
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.94 }}
@@ -833,17 +835,19 @@ export const BookPitch: React.FC = () => {
 
         {/* 15-Minute Payment Window Banner */}
         {bookingStep >= 2 && bookingStep < 4 && (
-          <div className="mb-6 bg-[#FACC15]/10 border border-[#FACC15]/30 rounded-2xl p-3.5 flex items-center justify-between gap-3 text-[#FACC15] shadow-xs">
+          <div className="mb-5 bg-amber-500/10 border border-amber-500/30 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <Clock size={18} className="animate-pulse text-[#FACC15] shrink-0" />
+              <Clock size={16} className="text-amber-700 dark:text-amber-400 shrink-0" />
               <div className="min-w-0">
-                <p className="text-xs font-bold leading-tight truncate">15-Minute Payment Window</p>
-                <p className="text-[11px] text-text-secondary truncate">
-                  Slots release automatically if payment is not completed within 15 minutes.
+                <p className="text-xs font-bold text-amber-950 dark:text-amber-200 leading-tight">
+                  15-minute checkout hold
+                </p>
+                <p className="text-[11px] text-amber-900/80 dark:text-amber-200/80 truncate mt-0.5">
+                  Slots release automatically if not completed in time.
                 </p>
               </div>
             </div>
-            <div className="bg-[#FACC15]/20 text-[#FACC15] px-2.5 py-1 rounded-lg border border-[#FACC15]/30 font-mono font-black text-xs tracking-wider shrink-0">
+            <div className="bg-amber-500/15 text-amber-950 dark:text-amber-200 px-2.5 py-1 rounded-lg border border-amber-500/30 font-mono font-bold text-xs tracking-wider tabular-nums shrink-0 whitespace-nowrap">
               {Math.floor(holdSecondsRemaining / 60)}:{String(holdSecondsRemaining % 60).padStart(2, '0')}
             </div>
           </div>
@@ -1262,226 +1266,380 @@ export const BookPitch: React.FC = () => {
               initial="enter"
               animate="center"
               exit="exit"
-              className="space-y-4"
+              className="space-y-5"
             >
-              {/* Booking Summary Card */}
-              <div id="booking-summary-card" className="bg-surface-card rounded-[20px] p-5 border border-border-subtle scroll-mt-24">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 id="heading-booking-summary" className="text-text-primary font-bold scroll-mt-24">Booking Summary</h3>
-                  <span className="text-primary-lime text-xs font-bold uppercase tracking-wider">{turf.name}</span>
-                </div>
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-full bg-surface-raised flex items-center justify-center text-text-primary shrink-0">
-                    <Clock size={20} className="text-primary-lime" />
-                  </div>
-                  <div>
-                    <div className="text-text-secondary text-xs mb-0.5">
-                      {formatBookingDate(selectedDate, { month: 'short', day: 'numeric', year: 'numeric' })}
+              {/* Compact Booking Summary Card */}
+              <section
+                id="booking-summary-card"
+                aria-labelledby="heading-booking-summary"
+                className="bg-surface-card rounded-2xl p-4 sm:p-5 border border-border-subtle scroll-mt-24"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-11 h-11 rounded-xl bg-surface-raised border border-border-subtle flex items-center justify-center shrink-0">
+                      <Clock size={18} className="text-primary-lime" />
                     </div>
-                    <div className="text-text-primary font-bold text-[15px]">
-                      {selectedTimes[0]} - {parseInt(selectedTimes[selectedTimes.length - 1].split(':')[0]) + 1}:00 ({selectedTimes.length} hr)
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-text-secondary">
+                        <h3 id="heading-booking-summary" className="font-semibold text-text-primary truncate scroll-mt-24">
+                          {turf.name}
+                        </h3>
+                        <span aria-hidden="true">·</span>
+                        <span className="tabular-nums">
+                          {formatBookingDate(selectedDate, { month: 'short', day: 'numeric', year: 'numeric' })}
+                        </span>
+                      </div>
+                      <p className="text-text-primary font-extrabold text-[15px] tracking-tight tabular-nums mt-0.5">
+                        {selectedTimes[0]} – {formatEndHour(selectedTimes[selectedTimes.length - 1], 1)}
+                        <span className="text-text-secondary font-medium text-xs ml-1.5">
+                          ({selectedTimes.length} {selectedTimes.length === 1 ? "hr" : "hrs"})
+                        </span>
+                      </p>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => handleStepIndicatorClick(1)}
+                    className="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-raised transition-colors shrink-0 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-lime"
+                  >
+                    Change
+                  </button>
                 </div>
 
                 {/* Expected Match Weather in Summary */}
                 <MatchWeatherWidget
                   selectedDate={selectedDate}
                   selectedTime={selectedTimes[0]}
-                  endTime={`${String(parseInt(selectedTimes[selectedTimes.length - 1].split(':')[0]) + 1).padStart(2, '0')}:00`}
+                  endTime={formatEndHour(selectedTimes[selectedTimes.length - 1], 1)}
                   pitchName={turf.name}
                   latitude={turf.latitude}
                   longitude={turf.longitude}
                   compact={true}
-                  className="mt-4"
+                  className="mt-3.5"
                 />
-              </div>
+              </section>
 
-              {/* Booking Position & Slot Security Selection */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between px-1">
-                  <h3 className="text-text-primary font-bold text-sm">Choose Booking Position</h3>
-                  <span className="text-[11px] text-text-secondary">Select how you want to secure this slot</span>
-                </div>
+              {/* Balanced 2-Column Checkout Grid on Desktop, Clean Vertical Flow on Mobile */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+                {/* Left Column: Booking Position Selection */}
+                <section
+                  aria-labelledby="heading-booking-position"
+                  className="lg:col-span-7 space-y-3"
+                >
+                  <div className="px-0.5">
+                    <h3
+                      id="heading-booking-position"
+                      className="text-[15px] font-bold text-text-primary tracking-tight"
+                    >
+                      Choose Booking Position
+                    </h3>
+                    <p className="text-xs text-text-secondary mt-0.5">
+                      Select how you want to secure this slot.
+                    </p>
+                  </div>
 
-                {ownOpenReservationForSelectedSlot ? (
-                  <div className="p-3 bg-amber-500/10 border border-amber-500/40 rounded-xl text-xs text-amber-300 font-medium flex items-center gap-2">
-                    <AlertCircle size={16} className="text-amber-400 shrink-0" />
-                    <div className="leading-relaxed">
-                      <span>This is your reservation. </span>
-                      <Link to="/bookings" className="underline font-bold text-amber-200 hover:text-white">
-                        Secure it from My Bookings.
-                      </Link>
+                  {ownOpenReservationForSelectedSlot ? (
+                    <div className="p-3.5 bg-amber-500/10 border border-amber-500/35 rounded-2xl text-xs text-amber-900 dark:text-amber-200 font-medium flex items-start gap-2.5">
+                      <AlertCircle size={16} className="text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+                      <div className="leading-relaxed">
+                        <span>This is your reservation. </span>
+                        <Link to="/bookings" className="underline font-bold text-amber-950 dark:text-amber-100 hover:opacity-80">
+                          Secure it from My Bookings.
+                        </Link>
+                      </div>
                     </div>
-                  </div>
-                ) : anySelectedSlotIsTentative && (
-                  <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs text-amber-300 font-medium flex items-center gap-2">
-                    <AlertCircle size={16} className="text-amber-400 shrink-0" />
-                    <span>This slot is held. Pay a deposit to take it.</span>
-                  </div>
-                )}
+                  ) : anySelectedSlotIsTentative && (
+                    <div className="p-3.5 bg-amber-500/10 border border-amber-500/35 rounded-2xl text-xs text-amber-900 dark:text-amber-200 font-medium flex items-start gap-2.5">
+                      <AlertCircle size={16} className="text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+                      <span className="leading-relaxed">
+                        This slot is provisionally held. Pay a deposit to lock it for your squad.
+                      </span>
+                    </div>
+                  )}
 
-                <div className="grid grid-cols-1 gap-3">
-                  {/* Main Choice: Secure your slot with a deposit (or Pay in full to secure your slot) */}
-                  <motion.div
-                    whileHover={{ scale: 1.01 }}
-                    whileTap={{ scale: 0.99 }}
-                    onClick={() => setSelectedTier(isFull ? 'FULL' : 'DEPOSIT')}
-                    className={`p-4 rounded-2xl border cursor-pointer transition-all ${
-                      (isFull ? selectedTier === 'FULL' : selectedTier === 'DEPOSIT')
-                        ? 'bg-primary-lime/10 border-primary-lime shadow-md shadow-primary-lime/10'
-                        : 'bg-surface-card border-border-subtle hover:border-[#383838] hover:bg-surface-raised'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-3 mb-1">
-                      <div className="flex items-center gap-2.5">
-                        <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-                          (isFull ? selectedTier === 'FULL' : selectedTier === 'DEPOSIT')
-                            ? 'bg-primary-lime text-accent-text'
-                            : 'bg-surface-raised text-text-secondary'
-                        }`}>
-                          <ShieldCheck size={18} />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h4 className="font-extrabold text-sm text-text-primary">
-                              {isFull ? 'Pay in full to secure your slot' : 'Secure your slot with a deposit'}
-                            </h4>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary-lime/15 text-primary-lime border border-primary-lime/30 uppercase tracking-wider">
-                              Guaranteed
-                            </span>
+                  <div role="radiogroup" aria-labelledby="heading-booking-position" className="space-y-3">
+                    {/* Option 1: Deposit (or Pay in full when venue requires 100%) */}
+                    {(() => {
+                      const isSelected = isFull ? selectedTier === 'FULL' : selectedTier === 'DEPOSIT';
+                      const dueNow = depositAmount + PLATFORM_FEE_UGX;
+                      return (
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          onClick={() => setSelectedTier(isFull ? 'FULL' : 'DEPOSIT')}
+                          className={`w-full text-left p-4 rounded-2xl border transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-lime ${
+                            isSelected
+                              ? "bg-primary-lime/[0.08] border-primary-lime ring-1 ring-primary-lime/25"
+                              : "bg-surface-card border-border-subtle hover:border-border-prominent hover:bg-surface-raised/60"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="flex items-start gap-3 min-w-0">
+                              <span
+                                aria-hidden="true"
+                                className={`mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+                                  isSelected
+                                    ? "border-primary-lime bg-primary-lime text-accent-text"
+                                    : "border-border-prominent bg-surface-card"
+                                }`}
+                              >
+                                {isSelected && <Check size={12} strokeWidth={3} />}
+                              </span>
+                              <div className="min-w-0 space-y-1">
+                                <p className="text-sm font-bold text-text-primary leading-snug">
+                                  {isFull ? "Pay in full to secure slot" : "Secure slot with a deposit"}
+                                </p>
+                                <p className="text-xs text-text-secondary leading-relaxed tabular-nums">
+                                  <span className="font-semibold text-primary-lime">Guaranteed</span>
+                                  <span className="mx-1.5 text-text-tertiary" aria-hidden="true">·</span>
+                                  {isFull
+                                    ? "Zero balance on arrival"
+                                    : `UGX ${balanceDue.toLocaleString()} balance at pitch`}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <span className="text-[15px] font-extrabold text-primary-lime tabular-nums whitespace-nowrap block leading-snug">
+                                UGX {dueNow.toLocaleString()}
+                              </span>
+                              <span className="text-[11px] font-medium text-text-secondary whitespace-nowrap block mt-0.5">
+                                Due now
+                              </span>
+                            </div>
                           </div>
-                          {!isFull ? (
-                            <p className="text-xs text-text-secondary mt-0.5">
-                              Balance of UGX {balanceDue.toLocaleString()} paid at the pitch.
-                            </p>
-                          ) : (
-                            <p className="text-xs text-text-secondary mt-0.5">
-                              Zero balance due on arrival.
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <span className="text-sm font-black text-primary-lime block">
-                          UGX {(depositAmount + (selectedTier === 'TENTATIVE' ? 0 : PLATFORM_FEE_UGX)).toLocaleString()}
-                        </span>
-                        <span className="text-[10px] text-text-tertiary">Due now</span>
-                      </div>
-                    </div>
-                  </motion.div>
+                        </button>
+                      );
+                    })()}
 
-                  {/* Smaller secondary option: Pay in full now (when !isFull) */}
-                  {!isFull && (
-                    <motion.div
-                      whileHover={{ scale: 1.005 }}
-                      whileTap={{ scale: 0.995 }}
-                      onClick={() => setSelectedTier('FULL')}
-                      className={`p-3 rounded-xl border cursor-pointer transition-all ${
-                        selectedTier === 'FULL'
-                          ? 'bg-primary-lime/10 border-primary-lime'
-                          : 'bg-surface-card/60 border-border-subtle hover:border-[#383838]'
+                    {/* Option 2: Pay in full now (when venue allows partial deposit) */}
+                    {!isFull && (() => {
+                      const isSelected = selectedTier === 'FULL';
+                      const dueNow = basePitchTotal + PLATFORM_FEE_UGX;
+                      return (
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          onClick={() => setSelectedTier('FULL')}
+                          className={`w-full text-left p-4 rounded-2xl border transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-lime ${
+                            isSelected
+                              ? "bg-primary-lime/[0.08] border-primary-lime ring-1 ring-primary-lime/25"
+                              : "bg-surface-card border-border-subtle hover:border-border-prominent hover:bg-surface-raised/60"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="flex items-start gap-3 min-w-0">
+                              <span
+                                aria-hidden="true"
+                                className={`mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+                                  isSelected
+                                    ? "border-primary-lime bg-primary-lime text-accent-text"
+                                    : "border-border-prominent bg-surface-card"
+                                }`}
+                              >
+                                {isSelected && <Check size={12} strokeWidth={3} />}
+                              </span>
+                              <div className="min-w-0 space-y-1">
+                                <p className="text-sm font-bold text-text-primary leading-snug">
+                                  Pay in full now
+                                </p>
+                                <p className="text-xs text-text-secondary leading-relaxed">
+                                  <span className="font-semibold text-primary-lime">Guaranteed</span>
+                                  <span className="mx-1.5 text-text-tertiary" aria-hidden="true">·</span>
+                                  No cash needed on matchday
+                                </p>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <span className={`text-[15px] font-extrabold tabular-nums whitespace-nowrap block leading-snug ${
+                                isSelected ? "text-primary-lime" : "text-text-primary"
+                              }`}>
+                                UGX {dueNow.toLocaleString()}
+                              </span>
+                              <span className="text-[11px] font-medium text-text-secondary whitespace-nowrap block mt-0.5">
+                                Due now
+                              </span>
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })()}
+
+                    {/* Option 3: Reserve now, pay at the pitch */}
+                    {allowUnpaidReservations && !anySelectedSlotIsTentative && (
+                      hasOpenUnpaidHold ? (
+                        <div className="p-4 rounded-2xl border border-amber-500/35 bg-amber-500/10 text-left">
+                          <div className="flex items-start gap-2.5">
+                            <Clock size={16} className="text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+                            <p className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed font-medium">
+                              You already have an open unpaid reservation. Secure it with a deposit or cancel it to reserve another.{" "}
+                              <Link to="/bookings" className="underline font-bold text-amber-950 dark:text-amber-100 hover:opacity-80">
+                                View bookings
+                              </Link>
+                            </p>
+                          </div>
+                        </div>
+                      ) : (() => {
+                        const isSelected = selectedTier === 'TENTATIVE';
+                        return (
+                          <button
+                            type="button"
+                            role="radio"
+                            aria-checked={isSelected}
+                            onClick={() => setSelectedTier('TENTATIVE')}
+                            className={`w-full text-left p-4 rounded-2xl border transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
+                              isSelected
+                                ? "bg-amber-500/[0.09] border-amber-500/80 ring-1 ring-amber-500/25"
+                                : "bg-surface-card border-border-subtle hover:border-amber-500/40 hover:bg-surface-raised/60"
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-4">
+                              <div className="flex items-start gap-3 min-w-0">
+                                <span
+                                  aria-hidden="true"
+                                  className={`mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+                                    isSelected
+                                      ? "border-amber-600 dark:border-amber-400 bg-amber-500 text-slate-950"
+                                      : "border-border-prominent bg-surface-card"
+                                  }`}
+                                >
+                                  {isSelected && <Check size={12} strokeWidth={3} />}
+                                </span>
+                                <div className="min-w-0 space-y-1">
+                                  <p className="text-sm font-bold text-text-primary leading-snug">
+                                    Reserve now, pay at the pitch
+                                  </p>
+                                  <p className="text-xs text-text-secondary leading-relaxed tabular-nums">
+                                    <span className="font-semibold text-amber-800 dark:text-amber-300">Not guaranteed</span>
+                                    <span className="mx-1.5 text-text-tertiary" aria-hidden="true">·</span>
+                                    Pay UGX {basePitchTotal.toLocaleString()} on arrival
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <span className="text-[15px] font-extrabold text-amber-800 dark:text-amber-300 tabular-nums whitespace-nowrap block leading-snug">
+                                  UGX 0
+                                </span>
+                                <span className="text-[11px] font-medium text-text-secondary whitespace-nowrap block mt-0.5">
+                                  Due now
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className={`mt-3 pt-3 border-t flex items-start gap-2 ${
+                              isSelected
+                                ? "border-amber-600/20 dark:border-amber-400/20"
+                                : "border-border-subtle"
+                            }`}>
+                              <AlertTriangle
+                                size={14}
+                                className="text-amber-700 dark:text-amber-400 shrink-0 mt-0.5"
+                                aria-hidden="true"
+                              />
+                              <p className="text-xs text-amber-900 dark:text-amber-200/90 leading-relaxed">
+                                If another player pays a deposit for this slot, they take it and your reservation is cancelled. You can hold one unpaid reservation at a time.
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })()
+                    )}
+                  </div>
+                </section>
+
+                {/* Right Column: Payment Summary Receipt Card */}
+                <aside
+                  id="payment-summary-card"
+                  aria-labelledby="heading-payment-summary"
+                  className="lg:col-span-5 lg:sticky lg:top-6 bg-surface-card rounded-2xl p-5 border border-border-subtle scroll-mt-24"
+                >
+                  <div className="flex items-baseline justify-between gap-2 mb-4">
+                    <h3
+                      id="heading-payment-summary"
+                      className="text-[15px] font-bold text-text-primary tracking-tight scroll-mt-24"
+                    >
+                      Payment Summary
+                    </h3>
+                    <span className="text-xs font-medium text-text-secondary whitespace-nowrap">
+                      {selectedTier === 'TENTATIVE'
+                        ? "Pay at pitch"
+                        : selectedTier === 'DEPOSIT'
+                          ? "Deposit"
+                          : "Full payment"}
+                    </span>
+                  </div>
+
+                  <dl className="space-y-3 text-sm">
+                    <div className="flex items-center justify-between gap-4">
+                      <dt className="text-text-secondary">
+                        Pitch hire ({selectedTimes.length} {selectedTimes.length === 1 ? "hr" : "hrs"})
+                      </dt>
+                      <dd className="text-text-primary font-semibold tabular-nums whitespace-nowrap">
+                        UGX {basePitchTotal.toLocaleString()}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <dt className="text-text-secondary">Booking &amp; lights fee</dt>
+                      <dd className="text-text-primary font-semibold tabular-nums whitespace-nowrap">
+                        {selectedTier === 'TENTATIVE'
+                          ? "UGX 0"
+                          : PLATFORM_FEE_UGX > 0
+                            ? `UGX ${PLATFORM_FEE_UGX.toLocaleString()}`
+                            : "Included"}
+                      </dd>
+                    </div>
+                    {selectedTier === 'DEPOSIT' && (
+                      <div className="flex items-center justify-between gap-4 pt-3 border-t border-border-subtle/70">
+                        <dt className="text-text-secondary">Remaining balance at pitch</dt>
+                        <dd className="text-text-primary font-semibold tabular-nums whitespace-nowrap">
+                          UGX {balanceDue.toLocaleString()}
+                        </dd>
+                      </div>
+                    )}
+                    {selectedTier === 'TENTATIVE' && (
+                      <div className="flex items-center justify-between gap-4 pt-3 border-t border-border-subtle/70">
+                        <dt className="text-amber-900 dark:text-amber-300 font-medium">
+                          Total due on matchday
+                        </dt>
+                        <dd className="text-amber-900 dark:text-amber-300 font-bold tabular-nums whitespace-nowrap">
+                          UGX {basePitchTotal.toLocaleString()}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+
+                  <div className="mt-4 pt-4 border-t border-border-subtle flex items-baseline justify-between gap-3">
+                    <div>
+                      <span className="text-sm font-bold text-text-primary block">
+                        {selectedTier === 'TENTATIVE'
+                          ? "Due now"
+                          : selectedTier === 'DEPOSIT'
+                            ? "Deposit due now"
+                            : "Total due now"}
+                      </span>
+                      <span className="text-[11px] text-text-secondary block mt-0.5">
+                        {selectedTier === 'TENTATIVE'
+                          ? "No upfront payment required"
+                          : "Locks your slot once verified"}
+                      </span>
+                    </div>
+                    <span
+                      className={`font-black text-xl font-display tabular-nums whitespace-nowrap ${
+                        selectedTier === 'TENTATIVE'
+                          ? "text-amber-800 dark:text-amber-300"
+                          : "text-primary-lime"
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2">
-                          <CreditCard size={15} className="text-text-secondary" />
-                          <div>
-                            <span className="font-bold text-xs text-text-primary">Pay in full now</span>
-                            <span className="text-[11px] text-text-tertiary ml-2">No cash needed on matchday</span>
-                          </div>
-                        </div>
-                        <span className="text-xs font-bold text-text-primary">
-                          UGX {(basePitchTotal + PLATFORM_FEE_UGX).toLocaleString()}
-                        </span>
-                      </div>
-                    </motion.div>
-                  )}
-
-                  {/* Third, visually quieter option: Reserve now, pay at the pitch */}
-                  {allowUnpaidReservations && !anySelectedSlotIsTentative && (
-                    hasOpenUnpaidHold ? (
-                      <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-left">
-                        <div className="flex items-start gap-2">
-                          <Clock size={16} className="text-amber-400 shrink-0 mt-0.5" />
-                          <p className="text-xs text-amber-300 leading-relaxed font-medium">
-                            You already have an open unpaid reservation. Secure it with a deposit or cancel it to reserve another.{" "}
-                            <Link to="/bookings" className="underline font-bold text-amber-200 hover:text-white">
-                              View bookings
-                            </Link>
-                          </p>
-                        </div>
-                      </div>
-                    ) : (
-                      <motion.div
-                        whileHover={{ scale: 1.005 }}
-                        whileTap={{ scale: 0.995 }}
-                        onClick={() => setSelectedTier('TENTATIVE')}
-                        className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
-                          selectedTier === 'TENTATIVE'
-                            ? 'bg-amber-500/10 border-amber-500/60 shadow-sm'
-                            : 'bg-surface-card/40 border-border-subtle/80 hover:border-amber-500/30'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2 mb-1.5">
-                          <div className="flex items-center gap-2">
-                            <Clock size={16} className="text-amber-400 shrink-0" />
-                            <h4 className="font-semibold text-xs text-text-primary">
-                              Reserve now, pay at the pitch
-                            </h4>
-                          </div>
-                          <span className="text-xs font-bold text-amber-400">UGX 0 due now</span>
-                        </div>
-                        <p className="text-[11px] text-amber-300/90 leading-relaxed bg-amber-500/10 rounded-lg p-2 border border-amber-500/20">
-                          Not guaranteed. If another player pays a deposit for this slot, they take it and your reservation is cancelled. You can hold one unpaid reservation at a time.
-                        </p>
-                      </motion.div>
-                    )
-                  )}
-                </div>
-              </div>
-
-              {/* Payment Breakdown Card */}
-              <div id="payment-summary-card" className="bg-surface-card rounded-[20px] p-5 border border-border-subtle scroll-mt-24">
-                <h3 id="heading-payment-summary" className="text-text-primary font-bold mb-4 scroll-mt-24">Payment Summary</h3>
-                <div className="space-y-3 mb-4">
-                  <div className="flex justify-between items-center text-sm">
-                    <span className="text-text-secondary">Pitch Hire ({selectedTimes.length} hr)</span>
-                    <span className="text-text-primary font-medium">UGX {basePitchTotal.toLocaleString()}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-sm">
-                    <span className="text-text-secondary">Booking & Lights Fee</span>
-                    <span className="text-text-primary font-medium">
-                      {selectedTier === 'TENTATIVE' ? 'UGX 0 (on arrival)' : (PLATFORM_FEE_UGX > 0 ? `UGX ${PLATFORM_FEE_UGX.toLocaleString()}` : 'Included')}
+                      UGX{" "}
+                      {selectedTier === 'TENTATIVE'
+                        ? "0"
+                        : selectedTier === 'DEPOSIT'
+                          ? (depositAmount + PLATFORM_FEE_UGX).toLocaleString()
+                          : (basePitchTotal + PLATFORM_FEE_UGX).toLocaleString()}
                     </span>
                   </div>
-                  {selectedTier === 'DEPOSIT' && (
-                    <div className="flex justify-between items-center text-sm text-text-secondary border-t border-border-subtle/60 pt-2">
-                      <span>Remaining Balance on Matchday</span>
-                      <span className="text-text-primary font-semibold">UGX {balanceDue.toLocaleString()}</span>
-                    </div>
-                  )}
-                  {selectedTier === 'TENTATIVE' && (
-                    <div className="flex justify-between items-center text-sm text-amber-300 border-t border-border-subtle/60 pt-2">
-                      <span>Total Due on Matchday</span>
-                      <span className="text-amber-300 font-semibold">UGX {basePitchTotal.toLocaleString()}</span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="pt-3 border-t border-border-subtle flex justify-between items-center">
-                  <div>
-                    <span className="text-text-primary font-bold block text-sm">
-                      {selectedTier === 'TENTATIVE' ? 'Due Right Now' : (selectedTier === 'DEPOSIT' ? 'Deposit Payable Now' : 'Total Payable Now')}
-                    </span>
-                    <span className="text-[10px] text-text-tertiary">
-                      {selectedTier === 'TENTATIVE' ? 'Zero upfront fee' : 'Secures instant reservation'}
-                    </span>
-                  </div>
-                  <span className={`font-black text-xl font-display ${selectedTier === 'TENTATIVE' ? 'text-amber-400' : 'text-primary-lime'}`}>
-                    UGX {selectedTier === 'TENTATIVE' ? '0' : (selectedTier === 'DEPOSIT' ? (depositAmount + PLATFORM_FEE_UGX).toLocaleString() : (basePitchTotal + PLATFORM_FEE_UGX).toLocaleString())}
-                  </span>
-                </div>
+                </aside>
               </div>
             </motion.div>
           )}
@@ -1499,24 +1657,24 @@ export const BookPitch: React.FC = () => {
               {selectedTier === 'TENTATIVE' ? (
                 /* TENTATIVE HOLD CONFIRMATION VIEW */
                 <div className="space-y-4">
-                  <div className="bg-amber-500/10 border border-amber-500/30 rounded-[20px] p-5 space-y-4">
+                  <div className="bg-amber-500/10 border border-amber-500/35 rounded-2xl p-5 space-y-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
-                        <Clock size={22} className="text-amber-400 animate-pulse" />
+                      <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0">
+                        <Clock size={20} />
                       </div>
                       <div>
                         <h3 className="text-text-primary font-bold text-base">Reserve Now, Pay at the Pitch</h3>
-                        <p className="text-xs text-amber-300 font-medium">Unpaid provisional reservation</p>
+                        <p className="text-xs text-amber-900 dark:text-amber-300 font-medium">Unpaid provisional reservation</p>
                       </div>
                     </div>
 
-                    <div className="space-y-2.5 pt-2 border-t border-amber-500/20 text-xs text-text-secondary leading-relaxed">
+                    <div className="space-y-2.5 pt-3 border-t border-amber-600/20 dark:border-amber-400/20 text-xs text-text-secondary leading-relaxed">
                       <div className="flex items-start gap-2 text-text-primary">
-                        <Check size={15} className="text-amber-400 shrink-0 mt-0.5" />
-                        <span><strong>Zero Payment Today:</strong> Your squad holds this slot provisionally for {selectedTimes.length} hr ({selectedTimes[0]} - {parseInt(selectedTimes[selectedTimes.length - 1].split(':')[0]) + 1}:00).</span>
+                        <Check size={15} className="text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+                        <span><strong>Zero Payment Today:</strong> Your squad holds this slot provisionally for {selectedTimes.length} hr ({selectedTimes[0]} – {formatEndHour(selectedTimes[selectedTimes.length - 1], 1)}).</span>
                       </div>
-                      <div className="flex items-start gap-2 text-amber-200">
-                        <Zap size={15} className="text-amber-400 shrink-0 mt-0.5" />
+                      <div className="flex items-start gap-2 text-amber-950 dark:text-amber-200">
+                        <Zap size={15} className="text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
                         <span><strong>Not Guaranteed:</strong> If another player pays a deposit for this slot, they take it and your reservation is cancelled.</span>
                       </div>
                       <div className="flex items-start gap-2 text-text-primary">
@@ -1583,7 +1741,7 @@ export const BookPitch: React.FC = () => {
                       <AlertTriangle size={24} />
                     </div>
                     <p className="text-text-primary text-sm font-medium leading-relaxed max-w-md mx-auto">
-                      This pitch hasn't set up its payment number yet. Contact the pitch owner, or reserve and pay at the pitch.
+                      This pitch hasn't set up its payment number yet. Contact the Pitch Manager, or reserve and pay at the pitch.
                     </p>
                     {allowUnpaidReservations && (
                       hasOpenUnpaidHold ? (
@@ -1729,7 +1887,7 @@ export const BookPitch: React.FC = () => {
             className="fixed bottom-0 inset-x-0 bg-app-base/95 backdrop-blur-md border-t border-border-subtle z-40"
             style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
           >
-            <div className="max-w-2xl mx-auto p-4">
+            <div className={`mx-auto px-4 py-3 ${bookingStep === 2 ? "max-w-4xl" : "max-w-2xl"}`}>
               {bookingStep === 1 && (
                 <div className="space-y-2">
                   {selectedTimes.length > 0 && (
@@ -1746,8 +1904,8 @@ export const BookPitch: React.FC = () => {
                   )}
                   <motion.button
                     type="button"
-                    whileHover={selectedTimes.length > 0 && !ownOpenReservationForSelectedSlot ? { scale: 1.01, boxShadow: "0 0 25px rgba(168,255,0,0.3)" } : undefined}
-                    whileTap={selectedTimes.length > 0 && !ownOpenReservationForSelectedSlot ? { scale: 0.98 } : undefined}
+                    whileHover={selectedTimes.length > 0 && !ownOpenReservationForSelectedSlot ? { scale: 1.005 } : undefined}
+                    whileTap={selectedTimes.length > 0 && !ownOpenReservationForSelectedSlot ? { scale: 0.99 } : undefined}
                     transition={{ type: "spring", stiffness: 400, damping: 25 }}
                     disabled={!hasValidPrice || selectedTimes.length === 0 || Boolean(ownOpenReservationForSelectedSlot)}
                     onClick={() => {
@@ -1757,26 +1915,50 @@ export const BookPitch: React.FC = () => {
                       }
                       handleNextStep(2);
                     }}
-                    className="w-full h-13 bg-primary-lime hover:bg-[#96E600] disabled:opacity-50 disabled:hover:bg-primary-lime text-accent-text rounded-xl flex items-center justify-center transition-all shadow-[0_0_20px_rgba(168,255,0,0.2)] disabled:shadow-none font-bold tracking-wide active:scale-[0.98] cursor-pointer"
+                    className="w-full h-12 bg-cta-bg hover:bg-cta-bg-hover disabled:opacity-50 text-cta-text rounded-xl flex items-center justify-center transition-colors shadow-sm font-bold tracking-tight cursor-pointer"
                   >
                     {selectedTimes.length === 0
                       ? "Select a time slot"
                       : `Continue (${selectedTimes.length} ${selectedTimes.length === 1 ? "slot" : "slots"})`}
                   </motion.button>
                   {!hasValidPrice && (
-                    <p className="text-xs text-red-400 text-center font-bold">
-                      This pitch does not have pricing configured yet. Please contact the facility owner.
+                    <p className="text-xs text-red-500 dark:text-red-400 text-center font-bold">
+                      This pitch does not have pricing configured yet. Please contact the Pitch Manager.
                     </p>
                   )}
                 </div>
               )}
 
               {bookingStep === 2 && (
-                <>
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                  <div className="flex items-baseline justify-between sm:flex-col sm:items-start gap-2 px-0.5">
+                    <span className="text-xs font-medium text-text-secondary">
+                      {selectedTier === 'TENTATIVE'
+                        ? "Pay at pitch · Due now"
+                        : selectedTier === 'DEPOSIT'
+                          ? "Deposit due now"
+                          : "Full payment due now"}
+                    </span>
+                    <span
+                      className={`text-base sm:text-lg font-black font-display tabular-nums whitespace-nowrap ${
+                        selectedTier === 'TENTATIVE'
+                          ? "text-amber-800 dark:text-amber-300"
+                          : "text-text-primary"
+                      }`}
+                    >
+                      UGX{" "}
+                      {selectedTier === 'TENTATIVE'
+                        ? "0"
+                        : selectedTier === 'DEPOSIT'
+                          ? (depositAmount + PLATFORM_FEE_UGX).toLocaleString()
+                          : (basePitchTotal + PLATFORM_FEE_UGX).toLocaleString()}
+                    </span>
+                  </div>
+
                   <motion.button
                     type="button"
-                    whileHover={!ownOpenReservationForSelectedSlot ? { scale: 1.01, boxShadow: "0 0 25px rgba(168,255,0,0.3)" } : undefined}
-                    whileTap={!ownOpenReservationForSelectedSlot ? { scale: 0.98 } : undefined}
+                    whileHover={!ownOpenReservationForSelectedSlot ? { scale: 1.005 } : undefined}
+                    whileTap={!ownOpenReservationForSelectedSlot ? { scale: 0.99 } : undefined}
                     transition={{ type: "spring", stiffness: 400, damping: 25 }}
                     disabled={!hasValidPrice || Boolean(ownOpenReservationForSelectedSlot)}
                     onClick={() => {
@@ -1786,22 +1968,27 @@ export const BookPitch: React.FC = () => {
                       }
                       handleNextStep(3);
                     }}
-                    className={`w-full h-14 rounded-xl flex items-center justify-center transition-all font-bold tracking-wide active:scale-[0.98] cursor-pointer disabled:opacity-50 ${
+                    className={`w-full sm:w-auto sm:min-w-[240px] h-12 px-6 rounded-xl flex items-center justify-center gap-2 transition-colors font-bold text-sm tracking-tight cursor-pointer disabled:opacity-50 shadow-sm whitespace-nowrap ${
                       selectedTier === 'TENTATIVE'
-                        ? 'bg-amber-500 hover:bg-amber-400 text-black shadow-[0_0_20px_rgba(245,158,11,0.25)]'
-                        : 'bg-primary-lime hover:bg-[#96E600] text-accent-text shadow-[0_0_20px_rgba(168,255,0,0.2)]'
+                        ? "bg-amber-500 hover:bg-amber-600 text-slate-950"
+                        : "bg-cta-bg hover:bg-cta-bg-hover text-cta-text"
                     }`}
                   >
-                    {selectedTier === 'TENTATIVE'
-                      ? 'Review reservation'
-                      : (selectedTier === 'DEPOSIT' ? `Secure with Deposit (UGX ${(depositAmount + PLATFORM_FEE_UGX).toLocaleString()})` : 'Secure with Full Payment')}
+                    <span>
+                      {selectedTier === 'TENTATIVE'
+                        ? "Review reservation"
+                        : selectedTier === 'DEPOSIT'
+                          ? "Continue to Deposit"
+                          : "Continue to Payment"}
+                    </span>
+                    <ArrowRight size={16} />
                   </motion.button>
                   {!hasValidPrice && (
-                    <p className="text-xs text-red-400 text-center font-bold mt-2">
-                      This pitch does not have pricing configured yet. Please contact the facility owner.
+                    <p className="text-xs text-red-500 dark:text-red-400 text-center font-bold sm:hidden">
+                      This pitch does not have pricing configured yet. Please contact the Pitch Manager.
                     </p>
                   )}
-                </>
+                </div>
               )}
 
               {bookingStep === 3 && selectedTier === 'TENTATIVE' && (
@@ -1819,7 +2006,7 @@ export const BookPitch: React.FC = () => {
                   </motion.button>
                   {!hasValidPrice && (
                     <p className="text-xs text-red-400 text-center font-bold mt-2">
-                      This pitch does not have pricing configured yet. Please contact the facility owner.
+                      This pitch does not have pricing configured yet. Please contact the Pitch Manager.
                     </p>
                   )}
                 </>
@@ -1828,7 +2015,7 @@ export const BookPitch: React.FC = () => {
               {bookingStep === 3 && selectedTier !== 'TENTATIVE' && Boolean(pitchPaymentPhone) && (
                 <>
                   <p className="text-[11px] text-text-secondary text-center mb-2 font-medium">
-                    Your slot is confirmed once the pitch owner verifies your payment. If it is not confirmed 1 hour before kickoff, the booking is cancelled automatically.
+                    Your slot is confirmed once the Pitch Manager verifies your payment. If it is not confirmed 1 hour before kickoff, the booking is cancelled automatically.
                   </p>
                   <motion.button
                     type="button"
@@ -1849,7 +2036,7 @@ export const BookPitch: React.FC = () => {
                   </motion.button>
                   {!hasValidPrice && (
                     <p className="text-xs text-red-400 text-center font-bold mt-2">
-                      This pitch does not have pricing configured yet. Please contact the facility owner.
+                      This pitch does not have pricing configured yet. Please contact the Pitch Manager.
                     </p>
                   )}
                 </>

@@ -53,6 +53,8 @@ export const TurfReviews: React.FC<TurfReviewsProps> = ({ pitchId, onReviewAdded
   const [checkingEligibility, setCheckingEligibility] = useState(false);
   const [selectedBookingId, setSelectedBookingId] = useState<string>("");
   const [hasVerifiedBooking, setHasVerifiedBooking] = useState(false);
+  const [confirmDeleteReviewId, setConfirmDeleteReviewId] = useState<string | null>(null);
+  const [deletingReviewId, setDeletingReviewId] = useState<string | null>(null);
 
   const normalizedId = pitchId.replace(/^pitch-/, "");
 
@@ -254,7 +256,7 @@ export const TurfReviews: React.FC<TurfReviewsProps> = ({ pitchId, onReviewAdded
   };
 
   const handleDeleteReview = async (reviewId: string) => {
-    if (!window.confirm("Are you sure you want to delete this review?")) return;
+    setDeletingReviewId(reviewId);
     try {
       await reviewService.delete(reviewId);
       const updatedReviews = await reviewService.listByPitch(pitchId);
@@ -272,6 +274,9 @@ export const TurfReviews: React.FC<TurfReviewsProps> = ({ pitchId, onReviewAdded
       }
     } catch (err) {
       console.error("Failed to delete review", err);
+    } finally {
+      setDeletingReviewId(null);
+      setConfirmDeleteReviewId(null);
     }
   };
 
@@ -620,13 +625,35 @@ export const TurfReviews: React.FC<TurfReviewsProps> = ({ pitchId, onReviewAdded
 
                     {/* Delete Option for Author or Admin */}
                     {canDelete && (
-                      <button
-                        onClick={() => handleDeleteReview(rev.id)}
-                        className="absolute bottom-3 right-3 text-red-400 opacity-0 group-hover:opacity-100 transition-opacity p-1.5 hover:bg-red-500/10 rounded-lg cursor-pointer"
-                        title="Delete Review"
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                      confirmDeleteReviewId === rev.id ? (
+                        <div className="mt-3 pt-2 border-t border-border-subtle flex items-center justify-end gap-2">
+                          <span className="text-[11px] text-text-secondary mr-auto">Delete this review?</span>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteReviewId(null)}
+                            className="px-2.5 py-1 rounded-lg bg-surface-raised text-text-secondary text-[11px] font-bold cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={deletingReviewId === rev.id}
+                            onClick={() => handleDeleteReview(rev.id)}
+                            className="px-2.5 py-1 rounded-lg bg-red-500 hover:bg-red-600 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                          >
+                            {deletingReviewId === rev.id ? "Deleting..." : "Delete"}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteReviewId(rev.id)}
+                          className="absolute bottom-3 right-3 text-red-400 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity p-1.5 hover:bg-red-500/10 rounded-lg cursor-pointer"
+                          title="Delete Review"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )
                     )}
                   </Card>
                 </motion.div>

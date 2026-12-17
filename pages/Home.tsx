@@ -543,10 +543,12 @@ export const Home: React.FC = () => {
             </div>
 
             {/* Matchday Date Selector Strip */}
-            <MatchdayDateStrip
-              selectedDate={selectedDate}
-              onSelectDate={(date) => setSelectedDate(date)}
-            />
+            <div data-tour="date-strip">
+              <MatchdayDateStrip
+                selectedDate={selectedDate}
+                onSelectDate={(date) => setSelectedDate(date)}
+              />
+            </div>
           </div>
 
           {/* 2. DUAL-COLUMN MATCHDAY DASHBOARD GRID */}
@@ -556,14 +558,16 @@ export const Home: React.FC = () => {
               <FirstMatchChecklist />
 
               {/* USER STATUS CARD (UPCOMING BOOKINGS, CANCELLATION & REFUND STATUS) */}
-              <UserStatusCard
-                selectedDate={selectedDate}
-                availablePitchesCount={filteredPitches.length}
-                loadingPitches={loadingPitches}
-                isPreciseLocation={isPreciseLocation}
-                onRequestLocation={requestLocation}
-                onExplorePitches={() => smoothScrollToSection("pitches-booking-section", 16)}
-              />
+              <div data-tour="player-status">
+                <UserStatusCard
+                  selectedDate={selectedDate}
+                  availablePitchesCount={filteredPitches.length}
+                  loadingPitches={loadingPitches}
+                  isPreciseLocation={isPreciseLocation}
+                  onRequestLocation={requestLocation}
+                  onExplorePitches={() => smoothScrollToSection("pitches-booking-section", 16)}
+                />
+              </div>
 
               {/* Available Pitches & Direct Slot Booking (CORE PURPOSE) */}
               <section
@@ -679,13 +683,15 @@ export const Home: React.FC = () => {
             </div>
 
             {/* DASHBOARD COMPANION RAIL: UPCOMING TICKET & FIXTURE HUB (4 cols on desktop) */}
-            <div className="lg:col-span-4 space-y-5 lg:sticky lg:top-4 min-w-0">
+            <div className="lg:col-span-4 space-y-4 lg:sticky lg:top-4 min-w-0">
               {/* Smart Matchday Hub (Next Matchday / Active Upcoming Booking Ticket) */}
-              <SmartDashboard
-                upcomingBooking={userUpcomingBooking}
-                loading={loadingBooking}
-                onExplorePitches={() => smoothScrollToSection("pitches-booking-section", 16)}
-              />
+              <div data-tour="smart-dashboard">
+                <SmartDashboard
+                  upcomingBooking={userUpcomingBooking}
+                  loading={loadingBooking}
+                  onExplorePitches={() => smoothScrollToSection("pitches-booking-section", 16)}
+                />
+              </div>
 
               {/* Compact Community Pulse Snapshot Trigger */}
               {showCommunityFeed && (

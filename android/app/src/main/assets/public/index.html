@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0D0D0D" />
+    <meta name="description" content="Discover verified Kampala football pitches, check live hourly availability, and book directly with Mobile Money." />
+    <meta name="keywords" content="football pitch booking Uganda, turf booking, sports facility management" />
+    <meta property="og:title" content="Pitchly" />
+    <meta property="og:description" content="Discover verified Kampala football pitches, check live hourly availability, and book directly with Mobile Money." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/icon-512.png" />
+    <link rel="canonical" href="https://pitchly.live" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-light-32x32.png" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-light-16x16.png" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-light-192.png" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" media="(prefers-color-scheme: dark)" />
+    <link id="app-favicon-32" rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link id="app-favicon-16" rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link id="app-favicon-192" rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link id="app-favicon-512" rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
+    <link id="app-apple-touch-icon" rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Pitchly">
+    <meta name="application-name" content="Pitchly">
+    <title>Pitchly</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Safe Resilience Polyfills -->
+    <script>
+      (function() {
+        // Safe in-memory storage fallback for partitioned/restricted iframe environments
+        function createSafeStorage() {
+          var store = {};
+          return {
+            getItem: function(k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+            setItem: function(k, v) { store[k] = String(v); },
+            removeItem: function(k) { delete store[k]; },
+            clear: function() { store = {}; },
+            key: function(i) { return Object.keys(store)[i] || null; },
+            get length() { return Object.keys(store).length; }
+          };
+        }
+
+        ['localStorage', 'sessionStorage'].forEach(function(prop) {
+          var works = false;
+          try {
+            var s = window[prop];
+            if (s) {
+              var t = '__pitchly_probe_' + prop + '__';
+              s.setItem(t, '1');
+              s.removeItem(t);
+              works = true;
+            }
+          } catch (e) {
+            works = false;
+          }
+
+          if (!works) {
+            var mem = createSafeStorage();
+            try {
+              Object.defineProperty(window, prop, {
+                get: function() { return mem; },
+                set: function() {},
+                configurable: true,
+                enumerable: true
+              });
+            } catch (err) {
+              try {
+                window[prop] = mem;
+              } catch (err2) {}
+            }
+          }
+        });
+
+        // 3. Theme & favicon initialization to eliminate flash of wrong background/icon
+        try {
+          var saved = window.localStorage ? window.localStorage.getItem('theme') : null;
+          var theme = (saved === 'light' || saved === 'dark')
+            ? saved
+            : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          var isLightTheme = theme === 'light';
+          if (isLightTheme) {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.classList.add('light');
+          } else {
+            document.documentElement.classList.add('dark');
+            document.documentElement.classList.remove('light');
+          }
+          var metaTheme = document.querySelector('meta[name="theme-color"]');
+          if (metaTheme) metaTheme.setAttribute('content', isLightTheme ? '#F2F4EF' : '#0D0D0D');
+          var iconMap = {
+            'app-favicon-32': isLightTheme ? '/favicon-light-32x32.png' : '/favicon-32x32.png',
+            'app-favicon-16': isLightTheme ? '/favicon-light-16x16.png' : '/favicon-16x16.png',
+            'app-favicon-192': isLightTheme ? '/icon-light-192.png' : '/icon-192.png',
+            'app-favicon-512': isLightTheme ? '/icon-light-512.png' : '/icon-512.png',
+            'app-apple-touch-icon': isLightTheme ? '/apple-touch-icon-light.png' : '/apple-touch-icon.png'
+          };
+          Object.keys(iconMap).forEach(function(id) {
+            var el = document.getElementById(id);
+            if (el) el.setAttribute('href', iconMap[id]);
+          });
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
+
+        // 4. Safe Notification polyfill to prevent SecurityError in iframes
+        try {
+          if ('Notification' in window) {
+            var _testPerm = window.Notification.permission;
+          }
+        } catch (e) {
+          try {
+            Object.defineProperty(window, 'Notification', {
+              value: {
+                permission: 'denied',
+                requestPermission: function() { return Promise.resolve('denied'); }
+              },
+              configurable: true,
+              writable: true
+            });
+          } catch (err) {}
+        }
+
+        // 5. Safe matchMedia polyfill
+        if (typeof window.matchMedia !== 'function') {
+          window.matchMedia = function(q) {
+            return {
+              matches: false,
+              media: q,
+              onchange: null,
+              addListener: function() {},
+              removeListener: function() {},
+              addEventListener: function() {},
+              removeEventListener: function() {},
+              dispatchEvent: function() { return false; }
+            };
+          };
+        }
+
+        // 6. Global error safety net: log warnings without destroying DOM
+        window.addEventListener('error', function(e) {
+          console.warn('[Pitchly] Window error caught:', e.message);
+        });
+
+        window.addEventListener('unhandledrejection', function(e) {
+          console.warn('[Pitchly] Unhandled rejection caught:', e.reason);
+        });
+      })();
+    </script>
+    <style>
+        :root {
+            --font-display: 'Sora', sans-serif;
+            --font-body: 'Sora', sans-serif;
+            
+            /* Light Mode Default Variables */
+            --app-base: #FFFFFF;
+            --surface-card: #FFFFFF;
+            --surface-raised: #F8FAFC;
+            --border-subtle: #E2E8F0;
+            --border-prominent: #CBD5E1;
+            --primary-lime: #16A34A;
+            --primary-lime-hover: #15803D;
+            --primary-lime-dim: rgba(22, 163, 74, 0.08);
+            --primary-lime-glow: rgba(22, 163, 74, 0.20);
+            --text-primary: #0F172A;
+            --text-secondary: #475569;
+            --text-tertiary: #64748B;
+            --text-disabled: #94A3B8;
+            --accent-text: #FFFFFF;
+
+            --color-bg: 255 255 255;
+            --color-surface: 255 255 255;
+            --color-surface-elevated: 248 250 252;
+            --color-soft-card: 255 255 255;
+            --color-border: #E2E8F0;
+            --color-border-light: #E2E8F0;
+            --color-text-primary: 15 23 42;
+            --color-text-secondary: 71 85 105;
+            --color-text-muted: 100 116 139;
+            --color-text-disabled: 148 163 184;
+            --color-accent: 22 163 74;
+            --color-accent-hover: 21 128 61;
+            --color-accent-text: 255 255 255;
+            --color-warning: 217 119 6;
+            --color-error: 220 38 38;
+            --color-success: 22 163 74;
+            --color-info: 2 132 199;
+        }
+
+        html.light {
+            --app-base: #F2F4EF;
+            --surface-card: #FFFFFF;
+            --surface-raised: #F0F1F3;
+            --border-subtle: #E2E5DF;
+            --border-prominent: #C9CEC6;
+            --primary-lime: #3F6212;
+            --primary-lime-hover: #365314;
+            --primary-lime-dim: rgba(168, 255, 0, 0.22);
+            --primary-lime-glow: rgba(63, 98, 18, 0.25);
+            --text-primary: #1A1D23;
+            --text-secondary: #444A55;
+            --text-tertiary: #5F6672;
+            --text-disabled: #94A3B8;
+            --accent-text: #FFFFFF;
+
+            /* NEW Brand, CTA, and Nav Tokens */
+            --brand-lime: #A8FF00;
+            --brand-ink: #282B32;
+            --cta-bg: #282B32;
+            --cta-bg-hover: #343841;
+            --cta-text: #A8FF00;
+            --nav-bg: #282B32;
+            --nav-text: #F4F4F5;
+            --nav-text-muted: #A1A1AA;
+            --nav-active-bg: rgba(168, 255, 0, 0.12);
+            --nav-active-text: #A8FF00;
+            --nav-border: rgba(255, 255, 255, 0.08);
+            --nav-owner: #38BDF8;
+            --nav-admin: #A78BFA;
+            --nav-bg-glass: rgba(40, 43, 50, 0.95);
+            --nav-owner-tint: rgba(56, 189, 248, 0.12);
+            --nav-admin-tint: rgba(167, 139, 250, 0.12);
+            --nav-owner-border: rgba(56, 189, 248, 0.25);
+            --nav-admin-border: rgba(167, 139, 250, 0.25);
+
+            /* Status & Portal Tokens */
+            --success: #166534;
+            --success-tint: rgba(21, 128, 61, 0.10);
+            --warning: #A16207;
+            --warning-tint: #FEF9C3;
+            --error: #B91C1C;
+            --error-tint: rgba(220, 38, 38, 0.08);
+            --owner: #0369A1;
+            --owner-tint: rgba(3, 105, 161, 0.08);
+            --admin: #7C3AED;
+            --admin-tint: rgba(124, 58, 237, 0.08);
+
+            --color-bg: 242 244 239;
+            --color-surface: 255 255 255;
+            --color-surface-elevated: 240 241 243;
+            --color-soft-card: 255 255 255;
+            --color-border: #E2E5DF;
+            --color-border-light: #E2E5DF;
+            --color-text-primary: 26 29 35;
+            --color-text-secondary: 68 74 85;
+            --color-text-muted: 95 102 114;
+            --color-text-disabled: 148 163 184;
+            --color-accent: 63 98 18;
+            --color-accent-hover: 54 83 20;
+            --color-accent-text: 255 255 255;
+            --color-warning: 161 98 7;
+            --color-error: 185 28 28;
+            --color-success: 22 101 52;
+            --color-info: 3 105 161;
+        }
+
+        html.dark {
+            --app-base: #0D0D0D;
+            --surface-card: #161616;
+            --surface-raised: #202020;
+            --border-subtle: #262626;
+            --border-prominent: #383838;
+            --primary-lime: #A8FF00;
+            --primary-lime-hover: #96E600;
+            --primary-lime-dim: rgba(168, 255, 0, 0.12);
+            --primary-lime-glow: rgba(168, 255, 0, 0.25);
+            --text-primary: #F4F4F5;
+            --text-secondary: #A1A1AA;
+            --text-tertiary: #94949E;
+            --text-disabled: #52525B;
+            --accent-text: #0D0D0D;
+
+            /* NEW Brand, CTA, and Nav Tokens */
+            --brand-lime: #A8FF00;
+            --brand-ink: #282B32;
+            --cta-bg: #A8FF00;
+            --cta-bg-hover: #96E600;
+            --cta-text: #0D0D0D;
+            --nav-bg: #161616;
+            --nav-text: #F4F4F5;
+            --nav-text-muted: #A1A1AA;
+            --nav-active-bg: rgba(168, 255, 0, 0.12);
+            --nav-active-text: #A8FF00;
+            --nav-border: rgba(255, 255, 255, 0.08);
+            --nav-owner: #38BDF8;
+            --nav-admin: #A78BFA;
+            --nav-bg-glass: rgba(22, 22, 22, 0.95);
+            --nav-owner-tint: rgba(56, 189, 248, 0.12);
+            --nav-admin-tint: rgba(167, 139, 250, 0.12);
+            --nav-owner-border: rgba(56, 189, 248, 0.25);
+            --nav-admin-border: rgba(167, 139, 250, 0.25);
+
+            /* Status & Portal Tokens */
+            --success: #22C55E;
+            --success-tint: rgba(34, 197, 94, 0.12);
+            --warning: #FACC15;
+            --warning-tint: rgba(250, 204, 21, 0.12);
+            --error: #F87171;
+            --error-tint: rgba(239, 68, 68, 0.12);
+            --owner: #38BDF8;
+            --owner-tint: rgba(56, 189, 248, 0.12);
+            --admin: #A78BFA;
+            --admin-tint: rgba(167, 139, 250, 0.12);
+
+            --color-bg: 13 13 13;
+            --color-surface: 22 22 22;
+            --color-surface-dark: 22 22 22;
+            --color-surface-elevated: 32 32 32;
+            --color-soft-card: 22 22 22;
+            --color-border: #262626;
+            --color-border-light: #262626;
+            --color-text-primary: 244 244 245;
+            --color-text-secondary: 161 161 170;
+            --color-text-muted: 148 148 158;
+            --color-text-disabled: 82 82 91;
+            --color-accent: 168 255 0;
+            --color-accent-hover: 150 230 0;
+            --color-accent-text: 13 13 13;
+            --color-warning: 250 204 21;
+            --color-error: 248 113 113;
+            --color-success: 34 197 94;
+            --color-info: 56 189 248;
+        }
+
+        html {
+            background-color: var(--app-base);
+            color: var(--text-primary);
+            font-family: 'Sora', sans-serif;
+            scroll-behavior: smooth;
+        }
+        /* Custom Typography utility classes - compact and refined */
+        .text-h1 {
+            font-family: 'Sora', sans-serif;
+            font-weight: 800; /* ExtraBold */
+            font-size: 28px;
+            line-height: 34px;
+        }
+        .text-h2 {
+            font-family: 'Sora', sans-serif;
+            font-weight: 700; /* Bold */
+            font-size: 22px;
+            line-height: 28px;
+        }
+        .text-h3 {
+            font-family: 'Sora', sans-serif;
+            font-weight: 600; /* SemiBold */
+            font-size: 18px;
+            line-height: 24px;
+        }
+        .text-h4 {
+            font-family: 'Sora', sans-serif;
+            font-weight: 500; /* Medium */
+            font-size: 15px;
+            line-height: 21px;
+        }
+        .text-h5 {
+            font-family: 'Sora', sans-serif;
+            font-weight: 500; /* Medium */
+            font-size: 13px;
+            line-height: 18px;
+        }
+        .text-body1 {
+            font-family: 'Sora', sans-serif;
+            font-weight: 400; /* Regular */
+            font-size: 14px;
+            line-height: 20px;
+        }
+        .text-body2 {
+            font-family: 'Sora', sans-serif;
+            font-weight: 400; /* Regular */
+            font-size: 12px;
+            line-height: 17px;
+        }
+        .text-caption {
+            font-family: 'Sora', sans-serif;
+            font-weight: 500; /* Medium */
+            font-size: 10px;
+            line-height: 14px;
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: var(--font-body);
+            background-color: rgb(var(--color-bg));
+            color: rgb(var(--color-text-primary));
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            text-rendering: optimizeLegibility;
+        }
+        .glass-card {
+            background: rgb(var(--color-surface));
+            border-radius: 28px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.12);
+            border: 1px solid var(--color-border);
+            color: rgb(var(--color-text-primary));
+        }
+        html.dark .glass-card {
+            background: rgb(var(--color-surface));
+            color: rgb(var(--color-text-primary));
+            border-color: var(--color-border);
+        }
+        .neon-glow {
+            box-shadow: 0 0 15px rgba(231, 254, 37, 0.3); /* Lime glow */
+        }
+        html.dark .neon-glow {
+            box-shadow: 0 0 20px rgba(231, 254, 37, 0.25); /* Lime glow */
+        }
+        /* Fade-in Animation - Safe baseline prevents black screen if animation halts */
+        @keyframes fadeIn {
+            from { opacity: 0.92; transform: translateY(2px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fadeIn {
+            animation: fadeIn 0.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .bg-surface-base { background-color: var(--surface-card) !important; }
+        /* Premium Skeleton Shimmer Animations */
+        @keyframes shimmer-slide {
+            0% {
+                transform: translateX(-100%);
+            }
+            100% {
+                transform: translateX(100%);
+            }
+        }
+        .shimmer-effect {
+            position: relative;
+            overflow: hidden;
+        }
+        .shimmer-effect::after {
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            transform: translateX(-100%);
+            background-image: linear-gradient(
+                90deg,
+                rgba(255, 255, 255, 0) 0%,
+                rgba(255, 255, 255, 0.04) 25%,
+                rgba(255, 255, 255, 0.14) 50%,
+                rgba(255, 255, 255, 0.04) 75%,
+                rgba(255, 255, 255, 0) 100%
+            );
+            animation: shimmer-slide 1.8s infinite cubic-bezier(0.4, 0, 0.2, 1);
+            content: '';
+            pointer-events: none;
+        }
+        html.light .shimmer-effect::after {
+            background-image: linear-gradient(
+                90deg,
+                rgba(0, 0, 0, 0) 0%,
+                rgba(0, 0, 0, 0.03) 25%,
+                rgba(0, 0, 0, 0.08) 50%,
+                rgba(0, 0, 0, 0.03) 75%,
+                rgba(0, 0, 0, 0) 100%
+            );
+        }
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(140, 140, 140, 0.25);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(140, 140, 140, 0.45);
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        html, body {
+            min-height: 100%;
+            width: 100%;
+            margin: 0;
+            padding: 0;
+        }
+        #root {
+            min-height: 100%;
+            width: 100%;
+        }
+        input:focus { outline: none; }
+        .pre-loader-spin {
+            animation: spinPre 0.8s linear infinite;
+        }
+        @keyframes spinPre {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .splash-screen {
+            min-height: 100vh;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background-color: var(--app-base, #0D0D0D);
+            color: var(--text-primary, #FFFFFF);
+            font-family: 'Sora', sans-serif;
+        }
+        .splash-icon-dark { display: block; }
+        .splash-icon-light { display: none; }
+        html.light .splash-icon-dark { display: none; }
+        html.light .splash-icon-light { display: block; }
+        .splash-spinner {
+            width: 28px;
+            height: 28px;
+            border: 3px solid var(--primary-lime-dim, rgba(168, 255, 0, 0.15));
+            border-top-color: var(--primary-lime, #A8FF00);
+            border-radius: 50%;
+        }
+    </style>
+    <script type="module" crossorigin src="/assets/index-B1X5NrHD.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BpI7hYEu.css">
+  </head>
+  <body>
+    <div id="root">
+      <div class="splash-screen">
+        <div style="display: flex; align-items: center; justify-content: center; margin-bottom: 20px;">
+          <img class="splash-icon-dark" src="/icon-192.png" alt="Pitchly" width="96" height="96" style="width: 96px; height: 96px; object-fit: contain;" />
+          <img class="splash-icon-light" src="/icon-light-192.png" alt="Pitchly" width="96" height="96" style="width: 96px; height: 96px; object-fit: contain;" />
+        </div>
+        <div class="pre-loader-spin splash-spinner"></div>
+      </div>
+    </div>
+  </body>
+</html>

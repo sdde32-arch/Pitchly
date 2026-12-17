@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Pitchly</string>
+    <string name="title_activity_main">Pitchly</string>
+    <string name="package_name">live.pitchly.app</string>
+    <string name="custom_url_scheme">live.pitchly.app</string>
+</resources>

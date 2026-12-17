@@ -18,13 +18,17 @@ import {
   ArrowRightCircle,
   Eye,
   Trophy,
+  Compass,
+  LifeBuoy,
 } from "lucide-react";
 import { Logo } from "../../../components/Logo";
 import { PlayerAvatar } from "../../../components/PlayerAvatars";
 import { FEATURES } from "../../../config/features";
+import { useInteractiveWalkthrough } from "../../../context/InteractiveWalkthroughContext";
 
 export const AdminLayout: React.FC = () => {
   const { userProfile, user, signOut, isAdmin } = useUser();
+  const { openWalkthrough } = useInteractiveWalkthrough();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -66,7 +70,7 @@ export const AdminLayout: React.FC = () => {
     },
     { 
       path: "/admin/owners", 
-      label: "Owners", 
+      label: "Pitch Managers", 
       icon: <Building size={18} /> 
     },
     {
@@ -83,6 +87,11 @@ export const AdminLayout: React.FC = () => {
       path: "/admin/reports",
       label: "Reports",
       icon: <ShieldAlert size={18} />,
+    },
+    {
+      path: "/admin/support",
+      label: "Support Tickets",
+      icon: <LifeBuoy size={18} />,
     },
     {
       path: "/admin/audit-logs",
@@ -144,13 +153,22 @@ export const AdminLayout: React.FC = () => {
           <p className="font-bold text-[10px] uppercase tracking-widest text-nav-text-muted px-3 mb-2">
             Admin Console
           </p>
-          <nav className="space-y-1">
+          <nav data-tour="admin-nav" className="space-y-1">
             {navItems.map((item) => {
               const active = location.pathname === item.path;
+              const tourKey =
+                item.path === "/admin/pitches"
+                  ? "admin-nav-pitches"
+                  : item.path === "/admin/payments"
+                  ? "admin-nav-payments"
+                  : item.path === "/admin/audit-logs"
+                  ? "admin-nav-audit"
+                  : undefined;
               return (
                 <NavLink
                   key={item.path}
                   to={item.path}
+                  data-tour={tourKey}
                   className={`relative flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-lime ${
                     active
                       ? "bg-nav-active-bg text-nav-active-text font-bold"
@@ -185,16 +203,29 @@ export const AdminLayout: React.FC = () => {
           )}
 
           {isAdmin && (
-            <button
-              onClick={() => navigate("/admin/settings")}
-              className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl w-full text-xs font-medium text-nav-text-muted hover:bg-white/[0.06] hover:text-nav-text transition-all cursor-pointer group"
-            >
-              <Settings
-                size={18}
-                className="group-hover:rotate-90 transition-transform duration-300 text-nav-text-muted"
-              />
-              <span>Settings</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => openWalkthrough("sheet")}
+                className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl w-full text-xs font-medium text-nav-text-muted hover:bg-white/[0.06] hover:text-nav-text transition-all cursor-pointer group"
+              >
+                <Compass
+                  size={18}
+                  className="text-nav-active-text shrink-0"
+                />
+                <span>Admin Guide &amp; Tour</span>
+              </button>
+              <button
+                onClick={() => navigate("/admin/settings")}
+                className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl w-full text-xs font-medium text-nav-text-muted hover:bg-white/[0.06] hover:text-nav-text transition-all cursor-pointer group"
+              >
+                <Settings
+                  size={18}
+                  className="group-hover:rotate-90 transition-transform duration-300 text-nav-text-muted"
+                />
+                <span>Settings</span>
+              </button>
+            </>
           )}
 
           <button
@@ -235,6 +266,17 @@ export const AdminLayout: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2">
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => openWalkthrough("sheet")}
+                className="w-9 h-9 rounded-full bg-white/[0.06] border border-nav-border text-nav-active-text hover:bg-white/[0.12] flex items-center justify-center cursor-pointer transition-colors"
+                title="Admin Guide & Tour"
+                aria-label="Open admin guide and tour"
+              >
+                <Compass size={16} />
+              </button>
+            )}
             {!isAdmin && (
               <button
                 onClick={() => navigate("/home")}
@@ -256,14 +298,26 @@ export const AdminLayout: React.FC = () => {
         </header>
 
         {/* Mobile Sub-Navigation Bar matching sleek pills */}
-        <div className="lg:hidden bg-nav-bg border-b border-nav-border px-3 py-2 overflow-x-auto no-scrollbar">
+        <div
+          data-tour="admin-nav"
+          className="lg:hidden bg-nav-bg border-b border-nav-border px-3 py-2 overflow-x-auto no-scrollbar"
+        >
           <div className="flex items-center gap-1.5 min-w-max">
             {navItems.map((item) => {
               const active = location.pathname === item.path;
+              const tourKey =
+                item.path === "/admin/pitches"
+                  ? "admin-nav-pitches"
+                  : item.path === "/admin/payments"
+                  ? "admin-nav-payments"
+                  : item.path === "/admin/audit-logs"
+                  ? "admin-nav-audit"
+                  : undefined;
               return (
                 <NavLink
                   key={item.path}
                   to={item.path}
+                  data-tour={tourKey}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${
                     active
                       ? "bg-nav-active-bg text-nav-active-text shadow-xs"
