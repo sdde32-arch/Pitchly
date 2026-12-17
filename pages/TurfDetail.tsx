@@ -1123,7 +1123,7 @@ export const TurfDetail: React.FC = () => {
                   <input
                     type="file"
                     multiple
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     className="hidden"
                     disabled={isUploadingPhotos}
                     onChange={handlePhotoUpload}
@@ -1217,7 +1217,7 @@ export const TurfDetail: React.FC = () => {
                     <input
                       type="file"
                       multiple
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp"
                       className="hidden"
                       disabled={isUploadingPhotos}
                       onChange={handlePhotoUpload}
@@ -1253,7 +1253,7 @@ export const TurfDetail: React.FC = () => {
                   <input
                     type="file"
                     multiple
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     className="hidden"
                     disabled={isUploadingPhotos}
                     onChange={handlePhotoUpload}
@@ -1322,7 +1322,7 @@ export const TurfDetail: React.FC = () => {
                       <input
                         type="file"
                         multiple
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         className="hidden"
                         disabled={isUploadingPhotos}
                         onChange={handlePhotoUpload}
@@ -2127,7 +2127,7 @@ export const TurfDetail: React.FC = () => {
                         <input
                           type="file"
                           multiple
-                          accept="image/*"
+                          accept="image/jpeg,image/png,image/webp"
                           className="hidden"
                           disabled={isUploadingPhotos}
                           onChange={handlePhotoUpload}

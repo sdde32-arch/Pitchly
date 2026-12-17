@@ -1,7 +1,7 @@
 // Pitchly Progressive Web App Service Worker
 // Production App Shell Caching & Offline Resilience
 
-const CACHE_VERSION = 'v5';
+const CACHE_VERSION = 'v6';
 const CACHE_NAME = `pitchly-app-shell-${CACHE_VERSION}`;
 
 const PRECACHE_ASSETS = [
@@ -66,13 +66,14 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // 2. Never cache Firebase or Firestore API requests or auth tokens
+  // 2. Never cache Firebase, Firestore, Cloudinary, or API requests
   if (
     url.hostname.includes('googleapis.com') ||
     url.hostname.includes('firebaseio.com') ||
     url.hostname.includes('firestore.googleapis.com') ||
     url.hostname.includes('identitytoolkit') ||
     url.hostname.includes('securetoken') ||
+    url.hostname.includes('cloudinary.com') ||
     url.pathname.startsWith('/api/')
   ) {
     return;
@@ -91,14 +92,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  const isHashedAsset = url.pathname.startsWith('/assets/');
+  const isSameOrigin = url.origin === self.location.origin;
+  const isHashedAsset = isSameOrigin && url.pathname.startsWith('/assets/');
   const isStaticAppIcon =
-    url.pathname.endsWith('.png') ||
-    url.pathname.endsWith('.svg') ||
-    url.pathname.endsWith('.ico') ||
-    url.pathname === '/manifest.json';
+    isSameOrigin &&
+    (url.pathname.endsWith('.png') ||
+      url.pathname.endsWith('.svg') ||
+      url.pathname.endsWith('.ico') ||
+      url.pathname === '/manifest.json');
 
-  // 4. Cache-first ONLY for immutable hashed assets under /assets/ and static app icons/manifest
+  // 4. Cache-first ONLY for same-origin immutable hashed assets under /assets/ and static app icons/manifest
   if (isHashedAsset || isStaticAppIcon) {
     event.respondWith(
       caches.match(request).then((cachedResponse) => {

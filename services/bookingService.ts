@@ -1105,7 +1105,8 @@ export const bookingService = {
    * message: "Your reservation at <pitch> on <date> was declined by the owner."
    */
   async declineUnpaidReservation(booking: Booking, reason?: string): Promise<void> {
-    const declineReason = reason || "Declined by Pitch Manager";
+    const trimmedReason = (reason || "").trim().slice(0, 240);
+    const declineReason = trimmedReason || "Declined by Pitch Manager";
     await this.update(booking.id, {
       status: BookingStatus.REJECTED,
       rejectionReason: declineReason
@@ -1116,7 +1117,11 @@ export const bookingService = {
       try {
         const notifRef = doc(collection(db, 'notifications'));
         const pitchName = booking.turfName || booking.pitchName || 'the pitch';
-        const notifMessage = `Your reservation at ${pitchName} on ${booking.date} was declined by the Pitch Manager.`;
+        const customNoteSuffix =
+          trimmedReason && trimmedReason !== "Declined by Pitch Manager"
+            ? ` Note: ${trimmedReason}`
+            : "";
+        const notifMessage = `Your reservation at ${pitchName} on ${booking.date} was declined by the Pitch Manager.${customNoteSuffix}`;
         const nowIso = new Date().toISOString();
         const declinePitchId = booking.pitchId || booking.turfId;
         await setDoc(notifRef, {
@@ -1128,6 +1133,7 @@ export const bookingService = {
           body: notifMessage,
           ...(booking.id ? { bookingId: booking.id } : {}),
           ...(declinePitchId ? { pitchId: declinePitchId } : {}),
+          link: booking.id ? `/booking-confirmation/${booking.id}` : '/bookings',
           read: false,
           isRead: false,
           createdAt: nowIso,
@@ -1141,7 +1147,8 @@ export const bookingService = {
 
   async notifyPlayerOfOwnerDecision(
     booking: Partial<Booking>,
-    decision: 'APPROVED' | 'DECLINED' | 'CANCELLED'
+    decision: 'APPROVED' | 'DECLINED' | 'CANCELLED',
+    customReason?: string
   ): Promise<void> {
     const playerUserId = booking.userId || booking.playerId;
     if (!playerUserId) return;
@@ -1151,19 +1158,24 @@ export const bookingService = {
     const datePart = booking.date ? ` on ${booking.date}` : '';
     const timePart = slotText ? ` ${slotText}` : '';
     const whenText = `${datePart}${timePart}`;
+    const trimmedNote = (customReason || "").trim().slice(0, 240);
+    const noteSuffix =
+      trimmedNote && trimmedNote !== "Declined by Pitch Manager"
+        ? ` Note: ${trimmedNote}`
+        : "";
 
     let title: string;
     let body: string;
 
     if (decision === 'APPROVED') {
-      title = 'Payment confirmed';
-      body = `Your booking at ${pitchName}${whenText} is confirmed.`;
+      title = 'Booking confirmed';
+      body = `Your booking at ${pitchName}${whenText} is confirmed. Your Match Pass is ready.`;
     } else if (decision === 'DECLINED') {
-      title = 'Payment not accepted';
-      body = `The Pitch Manager could not verify your payment for ${pitchName}${whenText}. Open your booking or contact the Pitch Manager.`;
+      title = 'Booking declined';
+      body = `Your request for ${pitchName}${whenText} was declined by the Pitch Manager.${noteSuffix}`;
     } else {
       title = 'Booking cancelled by Pitch Manager';
-      body = `${pitchName}${whenText} was cancelled by the Pitch Manager.`;
+      body = `${pitchName}${whenText} was cancelled by the Pitch Manager.${noteSuffix}`;
     }
 
     const link = booking.id ? `/booking-confirmation/${booking.id}` : '/bookings';

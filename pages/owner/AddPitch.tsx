@@ -1611,11 +1611,12 @@ export const AddPitch: React.FC = () => {
                               <input
                                 id="cover-photo-upload"
                                 type="file"
-                                accept="image/*"
+                                accept="image/jpeg,image/png,image/webp"
                                 className="hidden"
                                 onChange={(e) => {
                                   const file = e.target.files?.[0];
                                   if (file) handleCoverFileUpload(file);
+                                  e.target.value = '';
                                 }}
                               />
                               <button
@@ -1654,11 +1655,12 @@ export const AddPitch: React.FC = () => {
                             <input
                               id="cover-photo-upload-empty"
                               type="file"
-                              accept="image/*"
+                              accept="image/jpeg,image/png,image/webp"
                               className="hidden"
                               onChange={(e) => {
                                 const file = e.target.files?.[0];
                                 if (file) handleCoverFileUpload(file);
+                                e.target.value = '';
                               }}
                             />
                           </div>
@@ -1688,12 +1690,13 @@ export const AddPitch: React.FC = () => {
                       <input
                         id="gallery-photos-upload"
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         multiple
                         className="hidden"
                         onChange={(e) => {
                           const files = Array.from(e.target.files || []);
                           if (files.length > 0) handleGalleryFilesUpload(files);
+                          e.target.value = '';
                         }}
                       />
                     </div>
@@ -1772,6 +1775,11 @@ export const AddPitch: React.FC = () => {
                               <>
                                 <AlertCircle size={16} className="text-error" />
                                 <span className="text-[9px] font-bold text-white truncate max-w-full">Upload Failed</span>
+                                {item.error && (
+                                  <p className="text-[8px] text-text-secondary line-clamp-2 leading-tight max-w-full" title={item.error}>
+                                    {item.error}
+                                  </p>
+                                )}
                                 <div className="flex items-center gap-1.5 pt-0.5">
                                   <button
                                     type="button"

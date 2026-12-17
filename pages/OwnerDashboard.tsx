@@ -11,19 +11,21 @@ import { StaffManager } from "../components/owner/StaffManager";
 import { OwnerInbox } from "../components/owner/OwnerInbox";
 import { OwnerGuide } from "../components/owner/OwnerGuide";
 import { useLocation, useNavigate } from "react-router-dom";
-import { 
-  LayoutDashboard, 
-  CalendarCheck, 
+import {
+  LayoutDashboard,
+  CalendarCheck,
   CalendarDays,
-  Building2, 
-  Wallet, 
-  Settings, 
+  Building2,
+  Wallet,
+  Settings,
   Users,
   MessageSquare,
   Plus,
   Compass,
   TrendingUp,
-  Loader2
+  Loader2,
+  ChevronDown,
+  MoreHorizontal,
 } from "lucide-react";
 import { useInteractiveWalkthrough } from "../context/InteractiveWalkthroughContext";
 import { useUser } from "../context/UserContext";
@@ -48,12 +50,12 @@ const LazyOwnerAnalyticsDashboard = React.lazy(() =>
 const LazyTabFallback: React.FC = () => (
   <div className="w-full py-16 flex flex-col items-center justify-center gap-3 text-text-secondary">
     <Loader2 size={24} className="animate-spin text-primary-lime" />
-    <span className="text-sm font-semibold">Loading reports...</span>
+    <span className="text-sm font-semibold">Loading view...</span>
   </div>
 );
 
 const normalizeOwnerTab = (rawTab: string | null): string => {
-  if (!rawTab) return "Today";
+  if (!rawTab || rawTab === "Desk") return "Today";
   if (rawTab === "Dashboard") return "Reports";
   return rawTab;
 };
@@ -79,8 +81,10 @@ export const OwnerDashboard: React.FC = () => {
   const queryParams = new URLSearchParams(location.search);
   const initialTab = normalizeOwnerTab(queryParams.get("tab"));
   const [activeTab, setActiveTab] = useState(initialTab);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
 
-  // Single live bookings subscription shared with OwnerToday & alert logic
+  // Single live bookings subscription shared with Operations Desk & alert logic
   const [ownerBookings, setOwnerBookings] = useState<Booking[]>([]);
   const [loadingBookings, setLoadingBookings] = useState<boolean>(true);
   const [bookingsError, setBookingsError] = useState<boolean>(false);
@@ -98,13 +102,27 @@ export const OwnerDashboard: React.FC = () => {
     const params = new URLSearchParams(location.search);
     const tab = params.get("tab");
     setActiveTab(normalizeOwnerTab(tab));
+    setMoreMenuOpen(false);
   }, [location.search]);
+
+  // Close More dropdown when clicking outside
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setMoreMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [moreMenuOpen]);
 
   // Unlock/resume Web Audio on first user interaction inside the dashboard
   const ensureAudioContext = useCallback(() => {
     try {
       const AudioCtor =
-        window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtor) return null;
       if (!audioCtxRef.current) {
         audioCtxRef.current = new AudioCtor();
@@ -253,6 +271,7 @@ export const OwnerDashboard: React.FC = () => {
   }, []);
 
   const handleTabChange = (tab: string) => {
+    setMoreMenuOpen(false);
     if (tab === "Facilities") {
       navigate("/owner/pitches");
       return;
@@ -261,75 +280,80 @@ export const OwnerDashboard: React.FC = () => {
     navigate(`/owner?tab=${tab}`);
   };
 
-  const navTabs = [
-    { id: "Today", label: "Today", icon: CalendarDays },
-    { id: "Reports", label: "Reports", icon: LayoutDashboard },
-    { id: "Analytics", label: "Analytics", icon: TrendingUp },
-    { id: "Bookings", label: "Bookings", icon: CalendarCheck },
-    { id: "Messages", label: "Messages", icon: MessageSquare },
-    { id: "Facilities", label: "Facilities", icon: Building2 },
-    { id: "Finances", label: "Finances", icon: Wallet },
-    { id: "Staff", label: "Staff", icon: Users },
-    { id: "Settings", label: "Settings", icon: Settings },
-    { id: "Guide", label: "Guide", icon: Compass },
+  const primaryTabs = [
+    { id: "Today", label: "Operations Desk", shortLabel: "Desk", icon: CalendarDays },
+    { id: "Bookings", label: "Bookings Log", shortLabel: "Bookings", icon: CalendarCheck },
+    { id: "Messages", label: "Messages", shortLabel: "Messages", icon: MessageSquare },
+    { id: "Facilities", label: "Facilities", shortLabel: "Pitches", icon: Building2 },
+    { id: "Finances", label: "Finances", shortLabel: "Finances", icon: Wallet },
   ];
+
+  const secondaryTabs = [
+    { id: "Reports", label: "Reports & KPIs", icon: LayoutDashboard },
+    { id: "Analytics", label: "Analytics", icon: TrendingUp },
+    { id: "Staff", label: "Staff & Caretakers", icon: Users },
+    { id: "Settings", label: "Venue Settings", icon: Settings },
+    { id: "Guide", label: "Manager Guide", icon: Compass },
+  ];
+
+  const activeSecondaryTab = secondaryTabs.find((t) => t.id === activeTab);
 
   const tabMetadata: Record<string, { title: string; label: string; desc: string }> = {
     Today: {
-      label: "Today",
-      title: "Today's Schedule",
-      desc: "See every time slot, who booked, and confirm or decline requests."
+      label: "Operations Desk",
+      title: "Operations Desk",
+      desc: "Review pending bookings, check live slot availability, and notify players in one view.",
     },
     Reports: {
       label: "Reports",
       title: "Reports & Facility Overview",
-      desc: "Live slot control, weekly occupancy, and monthly revenue summary."
+      desc: "Weekly occupancy heatmap, monthly revenue summary, and venue metrics.",
     },
     Analytics: {
       label: "Analytics",
-      title: "Performance Analytics & Demand Trends",
-      desc: "Visual charts for peak booking hours and monthly revenue trends."
+      title: "Performance Analytics",
+      desc: "Peak booking hours and monthly revenue demand trends.",
     },
     Bookings: {
-      label: "Bookings",
-      title: "Match Bookings & Approvals",
-      desc: "Manage player match requests, confirm slots, and handle check-ins."
+      label: "Bookings Log",
+      title: "All Bookings Archive",
+      desc: "Search, filter, and audit all upcoming, past, and cancelled match bookings.",
     },
     Messages: {
       label: "Messages",
-      title: "Player Inquiries & Pitch Inbox",
-      desc: "Chat directly with players asking about pitch availability and bookings."
+      title: "Player Inbox",
+      desc: "Chat directly with players about availability, deposits, and matchday details.",
     },
     Facilities: {
       label: "Facilities",
       title: "Turf Grounds & Pitches",
-      desc: "View and edit pitch specifications, turf formats, and photos."
+      desc: "Edit pitch specifications, formats, pricing, and photos.",
     },
     Finances: {
       label: "Finances",
       title: "Revenue & Payments",
-      desc: "Track bookings and the amounts players have paid."
+      desc: "Track collected deposits, balances due at gate, and payment totals.",
     },
     Staff: {
       label: "Staff",
       title: "Staff & Caretakers",
-      desc: "Keep a list of your staff, their phone numbers and roles."
+      desc: "Manage gate staff, caretakers, and venue contact roles.",
     },
     Settings: {
       label: "Settings",
-      title: "Business & Venue Settings",
-      desc: "Update venue contact information, operating rules, and policies."
+      title: "Venue Settings",
+      desc: "Update venue contacts, operating rules, and cancellation policies.",
     },
     Guide: {
       label: "Guide",
       title: "Manager Guide",
-      desc: "Short lessons for running your pitch"
-    }
+      desc: "Quick walkthroughs for running your pitch smoothly.",
+    },
   };
 
   const currentMeta = tabMetadata[activeTab] || tabMetadata.Today;
 
-  const renderTodayTab = () => (
+  const renderDeskTab = () => (
     <OwnerToday
       bookings={ownerBookings}
       loadingBookings={loadingBookings}
@@ -343,7 +367,8 @@ export const OwnerDashboard: React.FC = () => {
   const renderTabContent = () => {
     switch (activeTab) {
       case "Today":
-        return renderTodayTab();
+      case "Desk":
+        return renderDeskTab();
       case "Reports":
       case "Dashboard":
         return (
@@ -370,98 +395,101 @@ export const OwnerDashboard: React.FC = () => {
       case "Guide":
         return <OwnerGuide />;
       default:
-        return renderTodayTab();
+        return renderDeskTab();
     }
   };
 
   return (
     <Layout ownerWaitingCount={waitingCount}>
       <div className="w-full bg-app-base text-text-primary font-sans min-h-[calc(100vh-4rem)]">
-        {/* Responsive Executive Header / Sub-Header */}
-        <div className="sticky top-0 z-20 bg-app-base/95 backdrop-blur-md border-b border-border-subtle px-3 sm:px-5 lg:px-8 py-3.5 shadow-sm">
+        {/* Clean Single-Elevation Executive Header */}
+        <div className="sticky top-0 z-20 bg-app-base/95 backdrop-blur-md border-b border-border-subtle px-3 sm:px-5 lg:px-8 py-3">
           <div className="max-w-7xl mx-auto flex flex-col gap-3">
-            {/* Desktop & Tablet Top Tier: Title, Status Badge, and Primary Action Bar */}
+            {/* Top Bar: Breadcrumb + Title on left, concise CTAs on right */}
             <div className="flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <div className="flex items-center gap-2 text-[11px] sm:text-xs font-bold text-text-tertiary uppercase tracking-wider">
-                  <span>Venue Operations</span>
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-text-tertiary uppercase tracking-wider">
+                  <span>Pitch Manager</span>
                   <span className="text-border-prominent">/</span>
                   <span className="text-primary-lime">{currentMeta.label}</span>
                 </div>
-                <div className="flex items-center gap-2.5 mt-0.5">
-                  <h1 className="text-lg sm:text-2xl font-extrabold text-text-primary tracking-tight truncate">
-                    {currentMeta.title}
-                  </h1>
-                  <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#22C55E]/10 text-[#22C55E] border border-[#22C55E]/30 shrink-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] animate-pulse" />
-                    Live · Kampala Hub
-                  </span>
-                </div>
+                <h1 className="font-display text-lg sm:text-2xl font-extrabold text-text-primary tracking-tight truncate mt-0.5">
+                  {currentMeta.title}
+                </h1>
               </div>
 
-              {/* Action Buttons: Add Pitch & Tour */}
               <div className="flex items-center gap-2 shrink-0">
                 <button
+                  type="button"
                   onClick={() => openWalkthrough()}
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 bg-surface-card hover:bg-surface-raised text-text-secondary hover:text-text-primary border border-border-subtle rounded-xl text-xs font-bold transition-all cursor-pointer active:scale-95"
+                  className="hidden sm:inline-flex items-center gap-1.5 min-h-[40px] px-3 bg-surface-card hover:bg-surface-raised text-text-secondary hover:text-text-primary border border-border-subtle rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   title="How it works"
                 >
                   <Compass size={15} className="text-primary-lime" />
-                  <span className="hidden md:inline">How it works</span>
+                  <span className="hidden md:inline">Tour</span>
                 </button>
 
                 <button
+                  type="button"
                   data-tour="owner-new-pitch"
                   onClick={() => navigate("/owner/add-pitch")}
-                  className="flex items-center gap-1.5 px-3.5 sm:px-4 py-2 bg-primary-lime hover:bg-[#96E600] text-accent-text font-extrabold uppercase tracking-wider text-xs rounded-xl transition-all cursor-pointer active:scale-95 shadow-sm shadow-primary-lime/20"
+                  className="min-h-[40px] px-3.5 sm:px-4 bg-primary-lime hover:bg-[#9BE900] text-[#0A1006] font-extrabold text-xs rounded-xl inline-flex items-center gap-1.5 transition-all cursor-pointer active:scale-[0.98] whitespace-nowrap shrink-0"
                 >
-                  <Plus size={15} strokeWidth={2.5} />
+                  <Plus size={15} strokeWidth={2.6} />
                   <span>New Pitch</span>
                 </button>
               </div>
             </div>
 
-            {/* Navigation Tabs Bar: Optimized for Desktop, Tablet, and Mobile */}
-            <div className="flex items-center justify-between border-t border-border-subtle/60 pt-2.5">
-              {/* Touch-scrollable & Desktop Segmented Control */}
+            {/* Streamlined Primary Navigation Bar + Secondary Tools Dropdown */}
+            <div className="flex items-center justify-between gap-3 border-t border-border-subtle/70 pt-2.5">
               <div
                 data-tour="owner-tabs"
-                className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5 -mx-1 px-1 w-full lg:w-auto"
+                className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 -mx-1 px-1 flex-1 lg:flex-initial"
               >
-                {navTabs.map((tab) => {
+                {primaryTabs.map((tab) => {
                   const Icon = tab.icon;
                   const isActive = activeTab === tab.id;
                   const showWaitingBadge = tab.id === "Today" && waitingCount > 0;
                   const showUnreadBadge = tab.id === "Messages" && unreadCount > 0;
+
                   return (
                     <button
                       key={tab.id}
+                      type="button"
                       id={`owner-tab-${tab.id.toLowerCase()}`}
                       onClick={() => handleTabChange(tab.id)}
-                      className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer select-none active:scale-95 min-h-[38px] ${
+                      className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer select-none min-h-[38px] whitespace-nowrap ${
                         isActive
-                          ? "bg-primary-lime text-accent-text shadow-sm shadow-primary-lime/20 font-extrabold"
+                          ? "bg-text-primary text-app-base font-extrabold"
                           : "bg-surface-card text-text-secondary hover:bg-surface-raised hover:text-text-primary border border-border-subtle"
                       }`}
                     >
-                      <Icon 
-                        size={14} 
-                        strokeWidth={isActive ? 2.5 : 2} 
-                        className={isActive ? "text-accent-text" : "text-text-tertiary"} 
+                      <Icon
+                        size={14}
+                        strokeWidth={isActive ? 2.4 : 2}
+                        className={isActive ? "text-primary-lime" : "text-text-tertiary"}
                       />
-                      <span>{tab.label}</span>
+                      <span className="hidden sm:inline">{tab.label}</span>
+                      <span className="sm:hidden">{tab.shortLabel}</span>
+
                       {showWaitingBadge && (
                         <span
-                          aria-label={`${waitingCount} waiting for approval`}
-                          className="ml-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#B91C1C] border border-white/70 text-white text-xs font-extrabold tabular-nums leading-none"
+                          aria-label={`${waitingCount} pending bookings`}
+                          className={`ml-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md text-[11px] font-extrabold tabular-nums leading-none ${
+                            isActive
+                              ? "bg-primary-lime text-[#0A1006]"
+                              : "bg-amber-500/20 text-amber-600 dark:text-amber-400"
+                          }`}
                         >
                           {waitingCount > 99 ? "99+" : waitingCount}
                         </span>
                       )}
+
                       {showUnreadBadge && (
                         <span
                           aria-label={`${unreadCount} unread conversations`}
-                          className="ml-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#B91C1C] border border-white/70 text-white text-xs font-extrabold tabular-nums leading-none"
+                          className="ml-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md bg-red-600 text-white text-[11px] font-extrabold tabular-nums leading-none"
                         >
                           {unreadCount > 99 ? "99+" : unreadCount}
                         </span>
@@ -469,21 +497,71 @@ export const OwnerDashboard: React.FC = () => {
                     </button>
                   );
                 })}
+
+                {/* Compact More Menu for Secondary Manager Tools */}
+                <div ref={moreMenuRef} className="relative shrink-0">
+                  <button
+                    type="button"
+                    aria-expanded={moreMenuOpen}
+                    aria-haspopup="menu"
+                    onClick={() => setMoreMenuOpen((prev) => !prev)}
+                    className={`inline-flex items-center gap-1.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer select-none min-h-[38px] whitespace-nowrap ${
+                      activeSecondaryTab
+                        ? "bg-text-primary text-app-base font-extrabold"
+                        : "bg-surface-card text-text-secondary hover:bg-surface-raised hover:text-text-primary border border-border-subtle"
+                    }`}
+                  >
+                    <MoreHorizontal size={15} />
+                    <span>{activeSecondaryTab ? activeSecondaryTab.label.split(" ")[0] : "More"}</span>
+                    <ChevronDown
+                      size={13}
+                      className={`transition-transform ${moreMenuOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+
+                  {moreMenuOpen && (
+                    <div
+                      role="menu"
+                      className="absolute right-0 sm:left-0 mt-2 w-52 rounded-xl bg-surface-card border border-border-prominent shadow-xl py-1.5 z-40"
+                    >
+                      {secondaryTabs.map((item) => {
+                        const ItemIcon = item.icon;
+                        const isItemActive = activeTab === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => handleTabChange(item.id)}
+                            className={`w-full px-3.5 py-2.5 text-left text-xs font-bold flex items-center gap-2.5 transition-colors cursor-pointer ${
+                              isItemActive
+                                ? "bg-primary-lime/15 text-text-primary"
+                                : "text-text-secondary hover:bg-surface-raised hover:text-text-primary"
+                            }`}
+                          >
+                            <ItemIcon
+                              size={15}
+                              className={isItemActive ? "text-primary-lime" : "text-text-tertiary"}
+                            />
+                            <span>{item.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
 
-              {/* Desktop Subtitle text for context */}
-              <div className="hidden lg:block text-xs text-text-tertiary font-medium">
+              <p className="hidden xl:block text-xs text-text-tertiary font-medium truncate max-w-sm">
                 {currentMeta.desc}
-              </div>
+              </p>
             </div>
           </div>
         </div>
 
-        {/* Tab Content Container */}
-        <main className="w-full max-w-7xl mx-auto px-3 sm:px-5 lg:px-8 py-5 sm:py-7 pb-28 sm:pb-12">
-          <div className="animate-fadeIn w-full">
-            {renderTabContent()}
-          </div>
+        {/* Main Content Viewport */}
+        <main className="w-full max-w-7xl mx-auto px-3 sm:px-5 lg:px-8 py-5 sm:py-6 pb-28 sm:pb-12">
+          <div className="w-full">{renderTabContent()}</div>
         </main>
       </div>
     </Layout>

@@ -9,14 +9,20 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Copy,
+  Eye,
   Hourglass,
   Image as ImageIcon,
+  Inbox,
   Loader2,
+  Lock,
+  MessageSquare,
   Phone,
   Plus,
   QrCode,
   RefreshCw,
-  Ticket,
+  ShieldAlert,
+  Unlock,
   UserPlus,
   Volume2,
   VolumeX,
@@ -26,12 +32,11 @@ import {
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../../lib/firebase";
 import { useUser } from "../../context/UserContext";
-import { useInteractiveWalkthrough } from "../../context/InteractiveWalkthroughContext";
 import { pitchService } from "../../services/pitchService";
 import { bookingService } from "../../services/bookingService";
+import { chatService } from "../../services/chatService";
 import { Booking, Pitch, SlotAvailability, SlotNote } from "../../types/firebase";
 import { BookingStatus } from "../../types";
-import { TipCard } from "../onboarding/TipCard";
 import { OwnerSetupChecklist } from "../onboarding/OwnerSetupChecklist";
 import {
   buildOwnerConfirmUpdates,
@@ -109,6 +114,20 @@ function getOffsetDateISO(dayOffset: number): string {
   return formatLocalDateISO(d);
 }
 
+function formatShortDate(dateStr: string, todayStr: string, tomorrowStr: string): string {
+  if (!dateStr) return "";
+  if (dateStr === todayStr) return "Today";
+  if (dateStr === tomorrowStr) return "Tomorrow";
+  const parts = dateStr.split("-").map((p) => parseInt(p, 10));
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return dateStr;
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  return d.toLocaleDateString("en-UG", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+}
+
 function formatReadableDate(dateStr: string): string {
   const parts = dateStr.split("-").map((p) => parseInt(p, 10));
   if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) {
@@ -119,7 +138,6 @@ function formatReadableDate(dateStr: string): string {
     weekday: "long",
     day: "numeric",
     month: "short",
-    year: "numeric",
   });
 }
 
@@ -144,15 +162,19 @@ function parseSlotHour(raw: string | undefined | null): number | null {
   return null;
 }
 
-function formatHour12(hour24: number): string {
-  const wrapped = ((hour24 % 24) + 24) % 24;
-  const meridiem = wrapped >= 12 ? "PM" : "AM";
-  const h12 = wrapped % 12 === 0 ? 12 : wrapped % 12;
-  return `${h12}:00 ${meridiem}`;
+function formatHourRange24(hour24: number): string {
+  const start = `${String(((hour24 % 24) + 24) % 24).padStart(2, "0")}:00`;
+  const end = `${String((((hour24 + 1) % 24) + 24) % 24).padStart(2, "0")}:00`;
+  return `${start} – ${end}`;
 }
 
-function formatSlotRange12(hour24: number): string {
-  return `${formatHour12(hour24)} – ${formatHour12(hour24 + 1)}`;
+function formatBookingTimeSpan(booking: Booking): string {
+  const hours = getBookingHours(booking).sort((a, b) => a - b);
+  if (hours.length === 0) return booking.time || "Slot TBD";
+  if (hours.length === 1) return formatHourRange24(hours[0]);
+  const first = `${String(hours[0]).padStart(2, "0")}:00`;
+  const lastEnd = `${String((hours[hours.length - 1] + 1) % 24).padStart(2, "0")}:00`;
+  return `${first} – ${lastEnd} (${hours.length}h)`;
 }
 
 export function classifyBooking(booking: Booking): ClassifiedBooking {
@@ -223,7 +245,24 @@ export function countWaitingOwnerBookings(bookings: Booking[]): number {
   return ids.size;
 }
 
-function formatMoneyLine(
+function getBookingHours(booking: Booking): number[] {
+  const rawSlots =
+    Array.isArray(booking.slots) && booking.slots.length > 0
+      ? booking.slots
+      : booking.time
+      ? [booking.time]
+      : [];
+  const hours: number[] = [];
+  for (const s of rawSlots) {
+    const h = parseSlotHour(s);
+    if (h !== null && !hours.includes(h)) {
+      hours.push(h);
+    }
+  }
+  return hours;
+}
+
+function formatMoneySummary(
   booking: Booking,
   kind: "BOOKED" | "WAITING",
   waitingVariant?: "Payment sent" | "Not paid yet"
@@ -244,59 +283,29 @@ function formatMoneyLine(
 
   if (kind === "BOOKED") {
     if (status === BookingStatus.DEPOSIT_PAID || (paymentStatus === "PARTIAL" && deposit > 0)) {
-      const paidText =
-        deposit > 0 ? `Deposit paid: UGX ${deposit.toLocaleString()}` : "Deposit paid";
-      return balance > 0
-        ? `${paidText} · Balance at pitch: UGX ${balance.toLocaleString()}`
-        : paidText;
+      const paidText = deposit > 0 ? `Deposit UGX ${deposit.toLocaleString()}` : "Deposit paid";
+      return balance > 0 ? `${paidText} · Bal UGX ${balance.toLocaleString()}` : paidText;
     }
     if (paymentStatus === "UNPAID") {
-      return balance > 0
-        ? `Not paid yet · Pay at pitch: UGX ${balance.toLocaleString()}`
-        : "Not paid yet";
+      return balance > 0 ? `Pay at pitch · UGX ${balance.toLocaleString()}` : "Pay at pitch";
     }
-    if (total > 0) {
-      return `Paid: UGX ${total.toLocaleString()}`;
-    }
-    return "Paid";
+    return total > 0 ? `Paid UGX ${total.toLocaleString()}` : "Paid";
   }
 
   if (waitingVariant === "Payment sent") {
     if (tier === "DEPOSIT" && deposit > 0) {
-      return `Deposit sent: UGX ${deposit.toLocaleString()}`;
+      return `Deposit UGX ${deposit.toLocaleString()} / ${total.toLocaleString()}`;
     }
-    if (total > 0) {
-      return `Payment sent: UGX ${total.toLocaleString()}`;
-    }
-    return "Payment sent";
+    return total > 0 ? `UGX ${total.toLocaleString()} submitted` : "Proof submitted";
   }
 
-  if (total > 0) {
-    return `Not paid yet · Total: UGX ${total.toLocaleString()}`;
-  }
-  return "Not paid yet";
-}
-
-function getBookingHours(booking: Booking): number[] {
-  const rawSlots =
-    Array.isArray(booking.slots) && booking.slots.length > 0
-      ? booking.slots
-      : booking.time
-      ? [booking.time]
-      : [];
-  const hours: number[] = [];
-  for (const s of rawSlots) {
-    const h = parseSlotHour(s);
-    if (h !== null && !hours.includes(h)) {
-      hours.push(h);
-    }
-  }
-  return hours;
+  return total > 0 ? `Unpaid hold · UGX ${total.toLocaleString()}` : "Unpaid hold";
 }
 
 function formatBlockedReason(slot: SlotAvailability, slotNote?: SlotNote): {
   summary: string;
   phone: string;
+  isWalkIn: boolean;
 } {
   const note = (slotNote?.blockNote || "").trim();
   const phone = (slotNote?.blockPhone || "").trim();
@@ -304,42 +313,43 @@ function formatBlockedReason(slot: SlotAvailability, slotNote?: SlotNote): {
   const legacyReason = String(slot.reason || "").trim();
 
   if (reasonTag === "WALK_IN" || legacyReason.toLowerCase() === "walk_in") {
-    if (note && phone) {
-      return {
-        summary: `Booked by phone/walk-in: ${note}, ${phone}`,
-        phone,
-      };
-    }
-    if (note) {
-      return {
-        summary: `Booked by phone/walk-in: ${note}`,
-        phone,
-      };
-    }
+    const label = note ? `Walk-in: ${note}` : "Walk-in / phone booking";
     return {
-      summary: "Booked by phone/walk-in",
+      summary: phone ? `${label} (${phone})` : label,
       phone,
+      isWalkIn: true,
     };
   }
-
+  if (reasonTag === "MAINTENANCE" || legacyReason.toLowerCase() === "maintenance") {
+    return {
+      summary: note ? `Maintenance: ${note}` : "Closed for maintenance",
+      phone: "",
+      isWalkIn: false,
+    };
+  }
   if (note) {
     return {
-      summary: `Closed: ${note}`,
-      phone: "",
+      summary: phone ? `${note} (${phone})` : note,
+      phone,
+      isWalkIn: Boolean(phone),
     };
   }
-
-  if (legacyReason && legacyReason.toLowerCase() !== "maintenance") {
-    return {
-      summary: `Closed: ${legacyReason}`,
-      phone: "",
-    };
-  }
-
   return {
-    summary: "Closed (maintenance)",
+    summary: legacyReason || "Blocked by Pitch Manager",
     phone: "",
+    isWalkIn: false,
   };
+}
+
+function formatHoldRemaining(holdExpiresAt?: string): string | null {
+  if (!holdExpiresAt) return null;
+  const ms = new Date(holdExpiresAt).getTime() - Date.now();
+  if (Number.isNaN(ms) || ms <= 0) return "Expiring";
+  const mins = Math.ceil(ms / 60000);
+  if (mins < 60) return `${mins}m left`;
+  const hrs = Math.floor(mins / 60);
+  const rem = mins % 60;
+  return rem > 0 ? `${hrs}h ${rem}m left` : `${hrs}h left`;
 }
 
 export const OwnerToday: React.FC<OwnerTodayProps> = ({
@@ -350,84 +360,119 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
   soundEnabled = true,
   onToggleSound,
 }) => {
-  const { user, userProfile, loading: authLoading } = useUser();
-  const { openWalkthrough } = useInteractiveWalkthrough();
   const navigate = useNavigate();
-
+  const { user, userProfile, loading: authLoading } = useUser();
   const ownerId = userProfile?.id || user?.uid || "";
-  const [showGateCheckIn, setShowGateCheckIn] = useState(false);
 
-  const yesterdayStr = getOffsetDateISO(-1);
-  const todayStr = getOffsetDateISO(0);
-  const tomorrowStr = getOffsetDateISO(1);
+  const yesterdayStr = useMemo(() => getOffsetDateISO(-1), []);
+  const todayStr = useMemo(() => getOffsetDateISO(0), []);
+  const tomorrowStr = useMemo(() => getOffsetDateISO(1), []);
 
-  const [selectedDate, setSelectedDate] = useState<string>(todayStr);
+  // Pitches & Live Availability state
   const [pitches, setPitches] = useState<Pitch[]>([]);
-  const [selectedPitchId, setSelectedPitchId] = useState<string>("");
-  const [slotsAvailability, setSlotsAvailability] = useState<SlotAvailability[]>([]);
-  const [slotNotesByKey, setSlotNotesByKey] = useState<Record<string, SlotNote>>({});
-
   const [loadingPitches, setLoadingPitches] = useState<boolean>(true);
   const [localError, setLocalError] = useState<boolean>(false);
   const [retryKey, setRetryKey] = useState<number>(0);
 
-  const [processingId, setProcessingId] = useState<string | null>(null);
-  const [declineTarget, setDeclineTarget] = useState<Booking | null>(null);
-  const [proofPreviewUrl, setProofPreviewUrl] = useState<string | null>(null);
-  const [proofLoadFailed, setProofLoadFailed] = useState<boolean>(false);
-
-  // Free slot -> walk-in / maintenance block sheet state
-  const [blockTarget, setBlockTarget] = useState<{ time: string; hour: number } | null>(null);
-  const [blockStep, setBlockStep] = useState<"choose" | "walk_in" | "maintenance">("choose");
-  const [walkInName, setWalkInName] = useState<string>("");
-  const [walkInPhone, setWalkInPhone] = useState<string>("");
-  const [maintenanceNote, setMaintenanceNote] = useState<string>("");
-  const [blockFormError, setBlockFormError] = useState<string>("");
-  const [savingSlotAction, setSavingSlotAction] = useState<boolean>(false);
-
-  // Blocked slot -> reopen confirmation sheet state
-  const [unblockTarget, setUnblockTarget] = useState<{ time: string; hour: number } | null>(null);
-
-  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(
-    null
+  const [selectedPitchId, setSelectedPitchId] = useState<string>("");
+  const [selectedDate, setSelectedDate] = useState<string>(todayStr);
+  const [slotsAvailability, setSlotsAvailability] = useState<SlotAvailability[]>([]);
+  const [slotNotes, setSlotNotes] = useState<Record<string, SlotNote>>({});
+  const [loadingSlots, setLoadingSlots] = useState<boolean>(false);
+  const [slotFilter, setSlotFilter] = useState<"ALL" | "OPEN" | "WAITING" | "BOOKED" | "BLOCKED">(
+    "ALL"
   );
 
-  const dateInputRef = useRef<HTMLInputElement | null>(null);
+  // Split Desk Interactive State
+  const [queueFilter, setQueueFilter] = useState<"ALL" | "PROOF" | "HOLD">("ALL");
+  const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
+  const [mobilePane, setMobilePane] = useState<"QUEUE" | "AVAILABILITY">("QUEUE");
+  const mobileDefaultedRef = useRef<boolean>(false);
+
+  // Minimal-Prompt Approve / Reject State
+  const [processingId, setProcessingId] = useState<string | null>(null);
+  const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [rejectNote, setRejectNote] = useState<string>("");
+  const [conflictApproveId, setConflictApproveId] = useState<string | null>(null);
+  const [openingChatId, setOpeningChatId] = useState<string | null>(null);
+  const [copiedRefId, setCopiedRefId] = useState<string | null>(null);
+
+  // Lightbox, Walk-In/Block Sheet, Reopen Confirmation, Gate Check-In Modal
+  const [previewReceipt, setPreviewReceipt] = useState<{
+    url: string;
+    playerName: string;
+    amountText: string;
+    refCode?: string;
+  } | null>(null);
+  const [blockTarget, setBlockTarget] = useState<{ time: string; hour: number } | null>(null);
+  const [blockStep, setBlockStep] = useState<"choose" | "walkin" | "maintenance">("choose");
+  const [walkInName, setWalkInName] = useState("");
+  const [walkInPhone, setWalkInPhone] = useState("");
+  const [maintenanceNote, setMaintenanceNote] = useState("");
+  const [blockFormError, setBlockFormError] = useState("");
+  const [unblockTarget, setUnblockTarget] = useState<{
+    time: string;
+    hour: number;
+    summary: string;
+  } | null>(null);
+  const [savingSlotAction, setSavingSlotAction] = useState<boolean>(false);
+  const [isGateCheckInOpen, setIsGateCheckInOpen] = useState<boolean>(false);
+
+  const [toast, setToast] = useState<{
+    type: "success" | "error" | "info";
+    message: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 4500);
+    const t = setTimeout(() => setToast(null), 4000);
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Live listener 1: owner pitches (no one-shot fetches)
+  // Periodic cutoff sweep so stale holds don't linger
+  useEffect(() => {
+    if (!ownerId || bookings.length === 0) return;
+    const interval = setInterval(() => {
+      bookingService.runCutoffSweep(bookings, ownerId).catch(console.warn);
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [ownerId, bookings]);
+
+  // Load owner's pitches
   useEffect(() => {
     if (authLoading) return;
     if (!ownerId) {
+      setPitches([]);
       setLoadingPitches(false);
       return;
     }
 
+    let cancelled = false;
     setLoadingPitches(true);
     setLocalError(false);
 
-    const unsubscribe = pitchService.subscribeByOwner(
-      ownerId,
-      (ownerPitches) => {
-        setPitches(ownerPitches);
-        setSelectedPitchId((prev) => {
-          if (prev && ownerPitches.some((p) => p.id === prev)) return prev;
-          return ownerPitches[0]?.id || "";
-        });
+    pitchService
+      .listByOwnerStrict(ownerId)
+      .then((list) => {
+        if (cancelled) return;
+        setPitches(list);
+        if (list.length > 0) {
+          setSelectedPitchId((prev) =>
+            prev && list.some((p) => p.id === prev) ? prev : list[0].id
+          );
+        }
         setLoadingPitches(false);
-      },
-      () => {
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.error("Operations Desk pitch load failed:", err);
         setLocalError(true);
         setLoadingPitches(false);
-      }
-    );
+      });
 
-    return () => unsubscribe();
+    return () => {
+      cancelled = true;
+    };
   }, [ownerId, authLoading, retryKey]);
 
   const activePitch = useMemo(
@@ -435,165 +480,320 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
     [pitches, selectedPitchId]
   );
 
-  // Live listener 2: slotAvailability for active pitch + selected date
+  // Subscribe to live slotAvailability for activePitch + selectedDate
   useEffect(() => {
     if (!activePitch?.id || !selectedDate) {
       setSlotsAvailability([]);
       return;
     }
-
-    const unsubscribe = bookingService.subscribeSlotAvailability(
+    setLoadingSlots(true);
+    const unsub = bookingService.subscribeSlotAvailability(
       activePitch.id,
       selectedDate,
-      (availList) => {
-        setSlotsAvailability(availList);
+      (list) => {
+        setSlotsAvailability(list);
+        setLoadingSlots(false);
       },
-      () => {
-        setLocalError(true);
+      (err) => {
+        console.error("Operations Desk slotAvailability subscription error:", err);
+        setLoadingSlots(false);
       }
     );
+    return () => unsub();
+  }, [activePitch?.id, selectedDate]);
 
-    return () => unsubscribe();
-  }, [activePitch?.id, selectedDate, retryKey]);
-
-  // Live listener 3: owner-private slotNotes for walk-in customer name/phone and maintenance notes
+  // Subscribe to private slotNotes for activePitch + selectedDate (walk-in names/phones)
   useEffect(() => {
-    if (!ownerId || !activePitch?.id || !selectedDate) {
-      setSlotNotesByKey({});
+    if (!activePitch?.id || !selectedDate || !ownerId) {
+      setSlotNotes({});
       return;
     }
-
     const q = query(
       collection(db, "slotNotes"),
       where("ownerId", "==", ownerId),
       where("pitchId", "==", activePitch.id),
       where("date", "==", selectedDate)
     );
-
-    const unsubscribe = onSnapshot(
+    const unsub = onSnapshot(
       q,
       (snap) => {
-        const nextMap: Record<string, SlotNote> = {};
-        snap.forEach((docSnap) => {
-          const data = docSnap.data() as SlotNote;
-          nextMap[docSnap.id] = { ...data, id: data.id || docSnap.id };
+        const next: Record<string, SlotNote> = {};
+        snap.docs.forEach((d) => {
+          const data = d.data() as SlotNote;
+          if (data.time) {
+            next[data.time] = { ...data, id: d.id };
+          }
         });
-        setSlotNotesByKey(nextMap);
+        setSlotNotes(next);
       },
       (err) => {
-        console.warn("OwnerToday slotNotes listener error:", err);
-        setSlotNotesByKey({});
+        console.warn("Operations Desk slotNotes listener error:", err);
       }
     );
+    return () => unsub();
+  }, [activePitch?.id, selectedDate, ownerId]);
 
-    return () => unsubscribe();
-  }, [ownerId, activePitch?.id, selectedDate, retryKey]);
+  // Build pitch name lookup map
+  const pitchNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of pitches) {
+      map.set(p.id, p.name);
+    }
+    return map;
+  }, [pitches]);
 
-  // Build rows sorted by hour:
-  // bookings decide BOOKED / WAITING / PROBLEM;
-  // when no visible booking exists for an hour, slotAvailability decides BLOCKED / HELD / BOOKED_UNAVAILABLE / FREE.
-  const { slotRows, dayWaitingCount, firstWaitingHour, activeBookingCount, allSlotsFree } =
-    useMemo(() => {
-      if (!activePitch) {
-        return {
-          slotRows: [] as SlotRowState[],
-          dayWaitingCount: 0,
-          firstWaitingHour: null as number | null,
-          activeBookingCount: 0,
-          allSlotsFree: true,
+  // Compute conflict intelligence across ALL active bookings (BOOKED + WAITING)
+  const conflictAnalysis = useMemo(() => {
+    const slotOccupancy = new Map<
+      string,
+      Array<{ id: string; kind: "BOOKED" | "WAITING" }>
+    >();
+
+    for (const b of bookings) {
+      const c = classifyBooking(b);
+      if (c.kind !== "BOOKED" && c.kind !== "WAITING") continue;
+      const pId = b.pitchId || b.turfId || "";
+      if (!pId || !b.date) continue;
+      const hours = getBookingHours(b);
+      for (const h of hours) {
+        const key = `${pId}_${b.date}_${h}`;
+        const list = slotOccupancy.get(key) || [];
+        list.push({ id: b.id, kind: c.kind });
+        slotOccupancy.set(key, list);
+      }
+    }
+
+    const byBookingId = new Map<
+      string,
+      { hasConfirmedConflict: boolean; hasCompetingPending: boolean }
+    >();
+
+    for (const entries of slotOccupancy.values()) {
+      if (entries.length < 2) continue;
+      for (const entry of entries) {
+        const others = entries.filter((e) => e.id !== entry.id);
+        const existing = byBookingId.get(entry.id) || {
+          hasConfirmedConflict: false,
+          hasCompetingPending: false,
         };
+        if (others.some((o) => o.kind === "BOOKED")) {
+          existing.hasConfirmedConflict = true;
+        }
+        if (others.some((o) => o.kind === "WAITING")) {
+          existing.hasCompetingPending = true;
+        }
+        byBookingId.set(entry.id, existing);
       }
+    }
 
-      const openH = parseSlotHour(activePitch.openingHour) ?? 7;
-      const rawCloseH = parseSlotHour(activePitch.closingHour) ?? 23;
-      const closeH = rawCloseH > openH ? rawCloseH : 23;
+    return byBookingId;
+  }, [bookings]);
 
-      const hourSet = new Set<number>();
-      for (let h = openH; h < closeH; h++) {
-        hourSet.add(h);
-      }
+  // Prioritized Pending Queue across ALL upcoming dates & ALL pitches
+  const allPendingItems = useMemo(() => {
+    const items: Array<{
+      booking: Booking;
+      variant: "Payment sent" | "Not paid yet";
+      firstHour: number;
+    }> = [];
 
-      const dayBookings = bookings.filter((b) => {
-        const bPitchId = b.pitchId || b.turfId;
-        return bPitchId === activePitch.id && b.date === selectedDate;
+    for (const b of bookings) {
+      const c = classifyBooking(b);
+      if (c.kind !== "WAITING") continue;
+      const hours = getBookingHours(b).sort((a, bHour) => a - bHour);
+      items.push({
+        booking: b,
+        variant: c.variant,
+        firstHour: hours.length > 0 ? hours[0] : 99,
       });
+    }
 
-      const hourToBooking = new Map<
-        number,
-        | { kind: "BOOKED"; booking: Booking }
-        | { kind: "WAITING"; variant: "Payment sent" | "Not paid yet"; booking: Booking }
-        | { kind: "PROBLEM"; booking: Booking }
-      >();
+    // Sort: Payment sent first -> Soonest date -> Earliest hour
+    items.sort((a, b) => {
+      if (a.variant !== b.variant) {
+        return a.variant === "Payment sent" ? -1 : 1;
+      }
+      const dateCmp = (a.booking.date || "9999-99-99").localeCompare(
+        b.booking.date || "9999-99-99"
+      );
+      if (dateCmp !== 0) return dateCmp;
+      return a.firstHour - b.firstHour;
+    });
 
-      const activeBookingIds = new Set<string>();
-      const waitingBookingIds = new Set<string>();
+    return items;
+  }, [bookings]);
 
-      for (const b of dayBookings) {
-        const classified = classifyBooking(b);
-        if (classified.kind === "IGNORE") continue;
+  const proofSentCount = useMemo(
+    () => allPendingItems.filter((i) => i.variant === "Payment sent").length,
+    [allPendingItems]
+  );
+  const unpaidHoldCount = allPendingItems.length - proofSentCount;
 
-        const hours = getBookingHours(b);
-        if (hours.length === 0) continue;
+  const filteredPendingItems = useMemo(() => {
+    if (queueFilter === "PROOF") {
+      return allPendingItems.filter((i) => i.variant === "Payment sent");
+    }
+    if (queueFilter === "HOLD") {
+      return allPendingItems.filter((i) => i.variant === "Not paid yet");
+    }
+    return allPendingItems;
+  }, [allPendingItems, queueFilter]);
 
-        activeBookingIds.add(b.id);
-        if (classified.kind === "WAITING") {
-          waitingBookingIds.add(b.id);
+  // Set smart mobile initial pane once bookings finish loading
+  useEffect(() => {
+    if (loadingBookings || loadingPitches || mobileDefaultedRef.current) return;
+    mobileDefaultedRef.current = true;
+    setMobilePane(allPendingItems.length > 0 ? "QUEUE" : "AVAILABILITY");
+  }, [loadingBookings, loadingPitches, allPendingItems.length]);
+
+  // Keep selectedBookingId valid when items are approved/rejected
+  useEffect(() => {
+    if (selectedBookingId && !allPendingItems.some((i) => i.booking.id === selectedBookingId)) {
+      const next = allPendingItems[0]?.booking.id || null;
+      setSelectedBookingId(next);
+    }
+  }, [allPendingItems, selectedBookingId]);
+
+  const selectedPendingBooking = useMemo(
+    () => allPendingItems.find((i) => i.booking.id === selectedBookingId)?.booking || null,
+    [allPendingItems, selectedBookingId]
+  );
+
+  const highlightedHours = useMemo(() => {
+    if (!selectedPendingBooking) return new Set<number>();
+    const pId = selectedPendingBooking.pitchId || selectedPendingBooking.turfId || "";
+    if (pId !== activePitch?.id || selectedPendingBooking.date !== selectedDate) {
+      return new Set<number>();
+    }
+    return new Set(getBookingHours(selectedPendingBooking));
+  }, [selectedPendingBooking, activePitch?.id, selectedDate]);
+
+  // Sync Availability Board to a booking's pitch, date, and hour
+  const focusBookingOnSchedule = (booking: Booking, switchMobileToAvailability = false) => {
+    setSelectedBookingId(booking.id);
+    const pId = booking.pitchId || booking.turfId;
+    if (pId && pitches.some((p) => p.id === pId)) {
+      setSelectedPitchId(pId);
+    }
+    if (booking.date) {
+      setSelectedDate(booking.date);
+    }
+    setSlotFilter("ALL");
+    if (switchMobileToAvailability) {
+      setMobilePane("AVAILABILITY");
+    }
+
+    const hours = getBookingHours(booking).sort((a, b) => a - b);
+    if (hours.length > 0) {
+      const targetHour = hours[0];
+      window.setTimeout(() => {
+        const el = document.getElementById(`desk-slot-${targetHour}`);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
         }
+      }, 120);
+    }
+  };
 
-        for (const h of hours) {
+  // Pending count per pitch (for multi-pitch switcher)
+  const pendingCountByPitch = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of allPendingItems) {
+      const pId = item.booking.pitchId || item.booking.turfId || "";
+      if (pId) {
+        map.set(pId, (map.get(pId) || 0) + 1);
+      }
+    }
+    return map;
+  }, [allPendingItems]);
+
+  // Build Hourly Live Availability Rows for activePitch + selectedDate
+  const { slotRows, slotSummary } = useMemo(() => {
+    if (!activePitch) {
+      return {
+        slotRows: [] as SlotRowState[],
+        slotSummary: { open: 0, booked: 0, waiting: 0, blocked: 0 },
+      };
+    }
+
+    const openH = parseSlotHour(activePitch.openingHour) ?? 6;
+    const rawCloseH = parseSlotHour(activePitch.closingHour) ?? 23;
+    const closeH = rawCloseH > openH ? rawCloseH : 23;
+
+    const hourSet = new Set<number>();
+    for (let h = openH; h < closeH; h++) {
+      hourSet.add(h);
+    }
+
+    const hourToBooking = new Map<number, ClassifiedBooking>();
+    for (const b of bookings) {
+      const pId = b.pitchId || b.turfId;
+      if (pId !== activePitch.id || b.date !== selectedDate) continue;
+      const c = classifyBooking(b);
+      if (c.kind === "IGNORE") continue;
+
+      const hours = getBookingHours(b);
+      for (const h of hours) {
+        hourSet.add(h);
+        const existing = hourToBooking.get(h);
+        // Prefer currently selected pending booking, then WAITING, then PROBLEM, then BOOKED
+        if (!existing) {
+          hourToBooking.set(h, c);
+        } else if (selectedBookingId && b.id === selectedBookingId) {
+          hourToBooking.set(h, c);
+        } else if (
+          existing.kind === "BOOKED" &&
+          (c.kind === "WAITING" || c.kind === "PROBLEM")
+        ) {
+          hourToBooking.set(h, c);
+        } else if (existing.kind === "PROBLEM" && c.kind === "WAITING") {
+          hourToBooking.set(h, c);
+        }
+      }
+    }
+
+    const hourToAvailability = new Map<number, SlotAvailability>();
+    for (const slot of slotsAvailability) {
+      const h = parseSlotHour(slot.time);
+      if (h !== null) {
+        hourToAvailability.set(h, slot);
+        if (slot.status && slot.status !== "open") {
           hourSet.add(h);
-          const existing = hourToBooking.get(h);
-          // Prefer WAITING over PROBLEM over BOOKED if multiple bookings share an hour
-          if (
-            !existing ||
-            (existing.kind === "BOOKED" &&
-              (classified.kind === "WAITING" || classified.kind === "PROBLEM")) ||
-            (existing.kind === "PROBLEM" && classified.kind === "WAITING")
-          ) {
-            hourToBooking.set(h, classified);
-          }
         }
       }
+    }
 
-      const hourToAvailability = new Map<number, SlotAvailability>();
-      for (const slot of slotsAvailability) {
-        const h = parseSlotHour(slot.time);
-        if (h !== null) {
-          hourToAvailability.set(h, slot);
-          if (slot.status && slot.status !== "open") {
-            hourSet.add(h);
-          }
+    const sortedHours = Array.from(hourSet).sort((a, b) => a - b);
+    let open = 0;
+    let booked = 0;
+    let waiting = 0;
+    let blocked = 0;
+
+    const rows: SlotRowState[] = sortedHours.map((hour) => {
+      const time = `${String(hour).padStart(2, "0")}:00`;
+      const bookingMatch = hourToBooking.get(hour);
+
+      if (bookingMatch) {
+        if (bookingMatch.kind === "WAITING") {
+          waiting++;
+          return {
+            time,
+            hour,
+            kind: "WAITING",
+            variant: bookingMatch.variant,
+            booking: bookingMatch.booking,
+          };
         }
-      }
-
-      const sortedHours = Array.from(hourSet).sort((a, b) => a - b);
-      let firstWait: number | null = null;
-      let hasNonFreeRow = false;
-
-      const rows: SlotRowState[] = sortedHours.map((hour) => {
-        const time = `${String(hour).padStart(2, "0")}:00`;
-        const bookingMatch = hourToBooking.get(hour);
-
-        if (bookingMatch) {
-          hasNonFreeRow = true;
-          if (bookingMatch.kind === "WAITING") {
-            if (firstWait === null) firstWait = hour;
-            return {
-              time,
-              hour,
-              kind: "WAITING",
-              variant: bookingMatch.variant,
-              booking: bookingMatch.booking,
-            };
-          }
-          if (bookingMatch.kind === "PROBLEM") {
-            return {
-              time,
-              hour,
-              kind: "PROBLEM",
-              booking: bookingMatch.booking,
-            };
-          }
+        if (bookingMatch.kind === "PROBLEM") {
+          return {
+            time,
+            hour,
+            kind: "PROBLEM",
+            booking: bookingMatch.booking,
+          };
+        }
+        if (bookingMatch.kind === "BOOKED") {
+          booked++;
           return {
             time,
             hour,
@@ -601,39 +801,55 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
             booking: bookingMatch.booking,
           };
         }
+      }
 
-        const slotDoc = hourToAvailability.get(hour);
-        const slotStatus = String(slotDoc?.status || "").toLowerCase();
+      const slotDoc = hourToAvailability.get(hour);
+      const slotStatus = String(slotDoc?.status || "").toLowerCase();
 
-        if (slotDoc && slotStatus === "blocked") {
-          hasNonFreeRow = true;
-          return { time, hour, kind: "BLOCKED", slot: slotDoc };
-        }
+      if (slotDoc && slotStatus === "blocked") {
+        blocked++;
+        return { time, hour, kind: "BLOCKED", slot: slotDoc };
+      }
+      if (slotDoc && slotStatus === "held") {
+        waiting++;
+        return { time, hour, kind: "HELD" };
+      }
+      if (slotDoc && (slotStatus === "booked" || slotStatus === "tentative")) {
+        booked++;
+        return { time, hour, kind: "BOOKED_UNAVAILABLE" };
+      }
 
-        if (slotDoc && slotStatus === "held") {
-          hasNonFreeRow = true;
-          return { time, hour, kind: "HELD" };
-        }
+      open++;
+      return { time, hour, kind: "FREE" };
+    });
 
-        if (slotDoc && (slotStatus === "booked" || slotStatus === "tentative")) {
-          hasNonFreeRow = true;
-          return { time, hour, kind: "BOOKED_UNAVAILABLE" };
-        }
+    return {
+      slotRows: rows,
+      slotSummary: { open, booked, waiting, blocked },
+    };
+  }, [activePitch, bookings, slotsAvailability, selectedDate, selectedBookingId]);
 
-        return { time, hour, kind: "FREE" };
-      });
+  const filteredSlotRows = useMemo(() => {
+    if (slotFilter === "ALL") return slotRows;
+    if (slotFilter === "OPEN") return slotRows.filter((r) => r.kind === "FREE");
+    if (slotFilter === "WAITING") {
+      return slotRows.filter((r) => r.kind === "WAITING" || r.kind === "HELD");
+    }
+    if (slotFilter === "BOOKED") {
+      return slotRows.filter(
+        (r) => r.kind === "BOOKED" || r.kind === "BOOKED_UNAVAILABLE" || r.kind === "PROBLEM"
+      );
+    }
+    if (slotFilter === "BLOCKED") return slotRows.filter((r) => r.kind === "BLOCKED");
+    return slotRows;
+  }, [slotRows, slotFilter]);
 
-      return {
-        slotRows: rows,
-        dayWaitingCount: waitingBookingIds.size,
-        firstWaitingHour: firstWait,
-        activeBookingCount: activeBookingIds.size,
-        allSlotsFree: !hasNonFreeRow,
-      };
-    }, [activePitch, bookings, slotsAvailability, selectedDate]);
+  // ── ACTION HANDLERS ──
 
-  const handleConfirmBooking = async (booking: Booking) => {
+  const executeApprove = async (booking: Booking) => {
     setProcessingId(booking.id);
+    setConflictApproveId(null);
+    setRejectingId(null);
     try {
       const isUnpaidHold = booking.status === BookingStatus.TENTATIVE;
 
@@ -641,7 +857,7 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
         if (bookingService.isHoldExpired(booking) || checkBookingExpired(booking as any)) {
           setToast({
             type: "error",
-            message: "This booking time limit has passed and the slot is already open.",
+            message: "This booking hold has already expired and the slot is open.",
           });
           return;
         }
@@ -651,7 +867,7 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
           await bookingService.autoCancelUnconfirmedPayment(booking.id).catch(console.warn);
           setToast({
             type: "error",
-            message: "The time to confirm this booking has passed.",
+            message: "The payment confirmation cutoff for this booking has passed.",
           });
           return;
         }
@@ -667,7 +883,9 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
 
         const wasPendingOrSubmitted =
           booking.status === BookingStatus.PAYMENT_SUBMITTED ||
-          booking.status === BookingStatus.PENDING_PAYMENT;
+          booking.status === BookingStatus.PENDING_PAYMENT ||
+          (booking.status as any) === "PENDING";
+
         if (
           wasPendingOrSubmitted &&
           (updates.status === BookingStatus.CONFIRMED ||
@@ -677,59 +895,133 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
         }
       }
 
+      const playerLabel = booking.userName || (booking as any).playerName || "the player";
       setToast({
         type: "success",
-        message: `Booking confirmed for ${booking.userName || (booking as any).playerName || "the player"}.`,
+        message: `Approved for ${playerLabel}. Confirmation sent.`,
       });
     } catch (err) {
-      console.error("OwnerToday confirm failed:", err);
+      console.error("Operations Desk approve failed:", err);
       setToast({
         type: "error",
-        message: "Something went wrong. Please try again.",
+        message: "Could not approve booking. Please check your connection and try again.",
       });
     } finally {
       setProcessingId(null);
     }
   };
 
-  const handleConfirmDecline = async () => {
-    if (!declineTarget) return;
-    const booking = declineTarget;
-    setProcessingId(booking.id);
-    try {
-      const reason = "Declined by Pitch Manager";
-      const isUnpaidHold = booking.status === BookingStatus.TENTATIVE;
+  const handleApproveClick = (booking: Booking) => {
+    const conflict = conflictAnalysis.get(booking.id);
+    if (conflict?.hasConfirmedConflict && conflictApproveId !== booking.id) {
+      setConflictApproveId(booking.id);
+      setRejectingId(null);
+      return;
+    }
+    executeApprove(booking);
+  };
 
+  const executeReject = async (booking: Booking) => {
+    setProcessingId(booking.id);
+    const trimmedNote = rejectNote.trim().slice(0, 180);
+    const finalReason = trimmedNote || "Declined by Pitch Manager";
+
+    try {
+      const isUnpaidHold = booking.status === BookingStatus.TENTATIVE;
       if (isUnpaidHold) {
-        await bookingService.declineUnpaidReservation(booking, reason);
+        await bookingService.declineUnpaidReservation(booking, finalReason);
       } else {
         const nowIso = new Date().toISOString();
         await bookingService.update(booking.id, {
-          status: BookingStatus.CANCELLED,
-          rejectionReason: reason,
+          status: BookingStatus.REJECTED,
+          rejectionReason: finalReason,
           reviewedAt: nowIso,
           updatedAt: nowIso,
         } as any);
-        await bookingService.notifyPlayerOfOwnerDecision(booking, "CANCELLED");
+        await bookingService.notifyPlayerOfOwnerDecision(booking, "DECLINED", trimmedNote);
       }
 
-      setDeclineTarget(null);
+      setRejectingId(null);
+      setRejectNote("");
+      const playerLabel = booking.userName || (booking as any).playerName || "the player";
       setToast({
         type: "success",
-        message: "Booking cancelled. The player has been told.",
+        message: `Rejected request for ${playerLabel}. Slot reopened & player notified.`,
       });
     } catch (err) {
-      console.error("OwnerToday decline failed:", err);
-      setDeclineTarget(null);
+      console.error("Operations Desk reject failed:", err);
       setToast({
         type: "error",
-        message: "Something went wrong. Please try again.",
+        message: "Could not reject booking. Please try again.",
       });
     } finally {
       setProcessingId(null);
     }
   };
 
+  const handleChatPlayer = async (booking: Booking) => {
+    if (!user) return;
+    const targetPlayerId = (booking.playerId || booking.userId || "").trim();
+    if (!targetPlayerId) {
+      setToast({
+        type: "error",
+        message: "This booking is not linked to a player account.",
+      });
+      return;
+    }
+    setOpeningChatId(booking.id);
+    try {
+      const turfName = booking.pitchName || booking.turfName || "";
+      const pitchId = booking.pitchId || booking.turfId || "";
+      const playerName = booking.userName || (booking as any).playerName || "";
+      const ownerName = user.displayName || userProfile?.name || "";
+
+      const convId = await chatService.getOrCreateDirectConversation(
+        user.uid,
+        targetPlayerId,
+        {
+          ...(turfName ? { turfName } : {}),
+          ...(pitchId ? { pitchId } : {}),
+          participantDetails: {
+            [targetPlayerId]: {
+              ...(playerName ? { name: playerName } : {}),
+              role: "Player",
+            },
+            ...(ownerName
+              ? {
+                  [user.uid]: {
+                    name: ownerName,
+                    ...(user.photoURL ? { avatar: user.photoURL } : {}),
+                    role: "Pitch manager",
+                  },
+                }
+              : {}),
+          },
+        }
+      );
+      navigate(`/owner?tab=Messages&conv=${encodeURIComponent(convId)}`);
+    } catch (err) {
+      console.error("Operations Desk chat open failed:", err);
+      setToast({
+        type: "error",
+        message: "Could not open chat right now. Please try again.",
+      });
+    } finally {
+      setOpeningChatId(null);
+    }
+  };
+
+  const handleCopyRef = (bookingId: string, refCode: string) => {
+    try {
+      navigator.clipboard.writeText(refCode);
+      setCopiedRefId(bookingId);
+      setTimeout(() => setCopiedRefId((prev) => (prev === bookingId ? null : prev)), 1800);
+    } catch {
+      // Ignore clipboard failures in restricted frames
+    }
+  };
+
+  // Walk-in & Maintenance slot actions
   const openBlockSheet = (time: string, hour: number) => {
     setBlockTarget({ time, hour });
     setBlockStep("choose");
@@ -752,10 +1044,9 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
     const trimmedName = walkInName.trim().slice(0, 120);
     const trimmedPhone = walkInPhone.trim().slice(0, 120);
     if (!trimmedName) {
-      setBlockFormError("Please enter the customer's name.");
+      setBlockFormError("Enter the customer or team name.");
       return;
     }
-
     setBlockFormError("");
     setSavingSlotAction(true);
     try {
@@ -774,13 +1065,13 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
       setBlockTarget(null);
       setToast({
         type: "success",
-        message: `Slot saved for ${trimmedName}.`,
+        message: `Walk-in slot reserved for ${trimmedName}.`,
       });
     } catch (err) {
-      console.error("OwnerToday walk-in save failed:", err);
+      console.error("Walk-in slot save failed:", err);
       setToast({
         type: "error",
-        message: "Could not save this booking. Please try again.",
+        message: "Could not save walk-in booking. Please try again.",
       });
     } finally {
       setSavingSlotAction(false);
@@ -791,7 +1082,6 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
     e.preventDefault();
     if (!activePitch || !blockTarget) return;
     const trimmedNote = maintenanceNote.trim().slice(0, 120);
-
     setSavingSlotAction(true);
     try {
       await bookingService.toggleSlotBlock(
@@ -809,10 +1099,10 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
       setBlockTarget(null);
       setToast({
         type: "success",
-        message: "Slot closed. Players cannot book it now.",
+        message: "Slot blocked for maintenance.",
       });
     } catch (err) {
-      console.error("OwnerToday maintenance block failed:", err);
+      console.error("Maintenance slot block failed:", err);
       setToast({
         type: "error",
         message: "Could not close this slot. Please try again.",
@@ -835,25 +1125,17 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
       setUnblockTarget(null);
       setToast({
         type: "success",
-        message: "Slot is open for players again.",
+        message: "Slot reopened for online bookings.",
       });
     } catch (err) {
-      console.error("OwnerToday unblock failed:", err);
+      console.error("Reopen slot failed:", err);
       setUnblockTarget(null);
       setToast({
         type: "error",
-        message: "Could not open this slot. Please try again.",
+        message: "Could not reopen slot. Please try again.",
       });
     } finally {
       setSavingSlotAction(false);
-    }
-  };
-
-  const handleJumpToFirstWaiting = () => {
-    if (firstWaitingHour === null) return;
-    const el = document.getElementById(`today-slot-${firstWaitingHour}`);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
     }
   };
 
@@ -861,927 +1143,1357 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
     setLocalError(false);
     setLoadingPitches(true);
     setRetryKey((k) => k + 1);
-    if (onRetryBookings) {
-      onRetryBookings();
-    }
+    onRetryBookings?.();
   };
+
+  const loadError = localError || bookingsError;
+  const isLoading = authLoading || loadingPitches || loadingBookings;
+
+  // ── LOADING SKELETON ──
+  if (isLoading) {
+    return (
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 animate-pulse">
+        <div className="lg:col-span-5 space-y-3">
+          <div className="h-10 rounded-xl bg-surface-card border border-border-subtle" />
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="h-44 rounded-2xl bg-surface-card border border-border-subtle p-4 space-y-3"
+            >
+              <div className="h-4 w-36 bg-surface-raised rounded" />
+              <div className="h-5 w-52 bg-surface-raised rounded" />
+              <div className="h-10 w-full bg-surface-raised rounded-xl mt-4" />
+            </div>
+          ))}
+        </div>
+        <div className="lg:col-span-7 space-y-3">
+          <div className="h-14 rounded-2xl bg-surface-card border border-border-subtle" />
+          <div className="rounded-2xl bg-surface-card border border-border-subtle divide-y divide-border-subtle overflow-hidden">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="h-14 px-4 flex items-center justify-between">
+                <div className="h-4 w-28 bg-surface-raised rounded" />
+                <div className="h-7 w-24 bg-surface-raised rounded-lg" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── ERROR STATE ──
+  if (loadError) {
+    return (
+      <div className="max-w-xl mx-auto rounded-2xl bg-surface-card border border-border-subtle p-6 text-center space-y-4">
+        <div className="w-12 h-12 mx-auto rounded-xl bg-red-500/10 text-red-500 flex items-center justify-center">
+          <AlertCircle size={24} />
+        </div>
+        <div className="space-y-1">
+          <h2 className="text-lg font-extrabold text-text-primary">
+            Could not load Operations Desk
+          </h2>
+          <p className="text-sm text-text-secondary">
+            Check your internet connection and tap Try again.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleRetry}
+          className="min-h-[44px] px-5 py-2.5 rounded-xl bg-primary-lime hover:bg-[#96E600] text-accent-text text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <RefreshCw size={16} />
+          <span>Try again</span>
+        </button>
+      </div>
+    );
+  }
+
+  // ── ZERO PITCHES STATE ──
+  if (pitches.length === 0) {
+    const setupChecklist = [
+      "Pitch name & contact phone number",
+      "Location pinned on the Kampala map",
+      "Hourly rate in UGX & deposit percentage (10% to 100%)",
+      "Match formats and opening / closing hours",
+      "Cover photo & Mobile Money details",
+    ];
+    return (
+      <div data-tour="owner-today-board" className="max-w-2xl mx-auto space-y-4">
+        <OwnerSetupChecklist pitches={pitches} bookings={bookings} loading={loadingPitches} />
+        <div className="rounded-2xl bg-surface-card border border-border-subtle p-6 space-y-5">
+          <div className="flex items-start gap-3">
+            <div className="w-11 h-11 rounded-xl bg-surface-raised border border-border-subtle text-text-primary flex items-center justify-center shrink-0">
+              <Building2 size={22} />
+            </div>
+            <div className="space-y-1">
+              <h2 className="text-xl font-extrabold text-text-primary tracking-tight">
+                Add your first pitch to activate the Desk
+              </h2>
+              <p className="text-sm text-text-secondary">
+                Once your pitch is live, pending requests and live availability will appear here side by side.
+              </p>
+            </div>
+          </div>
+          <ul className="space-y-2 rounded-xl bg-surface-raised border border-border-subtle p-4 text-sm text-text-primary">
+            {setupChecklist.map((item) => (
+              <li key={item} className="flex items-start gap-2.5">
+                <CheckCircle2 size={16} className="text-emerald-500 shrink-0 mt-0.5" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            onClick={() => navigate("/owner/add-pitch")}
+            className="w-full sm:w-auto min-h-[46px] px-6 py-2.5 rounded-xl bg-primary-lime hover:bg-[#96E600] text-accent-text text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Plus size={17} strokeWidth={2.5} />
+            <span>Add Your Pitch</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const isYesterday = selectedDate === yesterdayStr;
   const isToday = selectedDate === todayStr;
   const isTomorrow = selectedDate === tomorrowStr;
   const isCustomDate = !isYesterday && !isToday && !isTomorrow;
 
-  const loadError = localError || bookingsError;
-  const isLoading = authLoading || loadingPitches || loadingBookings;
+  return (
+    <div data-tour="owner-today-board" className="space-y-4 w-full">
+      {/* Compact Setup Checklist (auto-hides once complete) */}
+      <OwnerSetupChecklist pitches={pitches} bookings={bookings} loading={loadingPitches} />
 
-  // Loading Skeleton
-  if (isLoading) {
-    return (
-      <div className="w-full max-w-2xl mx-auto space-y-4">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="h-12 rounded-xl bg-surface-card border border-border-subtle animate-pulse"
-            />
-          ))}
-        </div>
-        <div className="space-y-3">
-          {[1, 2, 3, 4, 5].map((i) => (
-            <div
-              key={i}
-              className="rounded-2xl bg-surface-card border border-border-subtle p-4 space-y-3 animate-pulse"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="h-5 w-40 rounded bg-surface-raised" />
-                <div className="h-7 w-24 rounded-lg bg-surface-raised" />
-              </div>
-              <div className="h-4 w-52 rounded bg-surface-raised" />
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  // Error State (never falls back to zero-pitch onboarding)
-  if (loadError) {
-    return (
-      <div className="w-full max-w-2xl mx-auto">
-        <div className="rounded-2xl bg-surface-card border border-border-subtle p-6 text-center space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#EF4444]/15 text-[#EF4444] flex items-center justify-center">
-            <AlertCircle size={28} />
-          </div>
-          <div className="space-y-1">
-            <h2 className="text-xl font-extrabold text-text-primary">
-              We could not load your bookings.
-            </h2>
-            <p className="text-base text-text-secondary">
-              Please check your internet connection and tap Try again.
-            </p>
-          </div>
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          role="status"
+          className={`fixed bottom-20 sm:bottom-6 right-4 left-4 sm:left-auto sm:max-w-md z-50 px-4 py-3 rounded-xl border shadow-xl flex items-center gap-2.5 text-sm font-semibold ${
+            toast.type === "success"
+              ? "bg-emerald-950/95 text-emerald-100 border-emerald-500/40"
+              : toast.type === "error"
+              ? "bg-red-950/95 text-red-100 border-red-500/40"
+              : "bg-surface-card text-text-primary border-border-prominent"
+          }`}
+        >
+          {toast.type === "success" ? (
+            <CheckCircle2 size={17} className="text-emerald-400 shrink-0" />
+          ) : (
+            <AlertCircle size={17} className="text-red-400 shrink-0" />
+          )}
+          <span className="flex-1">{toast.message}</span>
           <button
             type="button"
-            onClick={handleRetry}
-            className="w-full sm:w-auto min-h-[48px] px-6 py-3 rounded-xl bg-primary-lime hover:bg-[#96E600] text-accent-text text-base font-extrabold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.98]"
+            onClick={() => setToast(null)}
+            aria-label="Dismiss notification"
+            className="p-1 opacity-70 hover:opacity-100 cursor-pointer"
           >
-            <RefreshCw size={18} />
-            <span>Try again</span>
+            <X size={15} />
           </button>
         </div>
-      </div>
-    );
-  }
+      )}
 
-  // Zero Pitches State: Get your pitch live card
-  if (pitches.length === 0) {
-    const setupChecklist = [
-      "Pitch name",
-      "A contact phone number",
-      "The pitch location pinned on the map",
-      "Your hourly rate in UGX and deposit percentage (10% to 100%)",
-      "The match formats you offer and your opening and closing hours",
-      "A cover photo of your pitch",
-      "Your Mobile Money number and the name it is registered under",
-    ];
-
-    return (
-      <div
-        data-tour="owner-today-board"
-        className="w-full max-w-2xl mx-auto space-y-4"
-      >
-        <OwnerSetupChecklist
-          pitches={pitches}
-          bookings={bookings}
-          loading={loadingPitches}
-        />
-        <div className="rounded-2xl bg-surface-card border border-border-subtle p-6 space-y-5">
-          <div className="flex items-start gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-surface-raised border border-border-subtle text-text-primary flex items-center justify-center shrink-0">
-              <Building2 size={24} />
-            </div>
-            <div className="space-y-1 min-w-0">
-              <h2 className="text-2xl font-extrabold text-text-primary tracking-tight">
-                Get your pitch live
-              </h2>
-              <p className="text-base text-text-secondary">
-                Have these ready, then add your pitch.
-              </p>
-            </div>
-          </div>
-
-          <ul className="space-y-2 rounded-xl bg-surface-raised border border-border-subtle p-4 text-sm text-text-primary">
-            {setupChecklist.map((item) => (
-              <li key={item} className="flex items-start gap-2.5">
-                <CheckCircle2
-                  size={16}
-                  className="text-status-success shrink-0 mt-0.5"
-                  aria-hidden="true"
-                />
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-
-          <div className="rounded-xl bg-surface-raised border border-border-subtle p-4 space-y-1">
-            <h3 className="text-sm font-extrabold text-text-primary">
-              What happens next
-            </h3>
-            <p className="text-sm text-text-secondary leading-relaxed">
-              Pitchly reviews each pitch before players can book it. You will see Pending Review under Facilities, and you will get an in-app notification when it is approved, if changes are requested, or if it is not approved.
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            <button
-              type="button"
-              onClick={() => navigate("/owner/add-pitch")}
-              className="flex-1 min-h-[48px] px-6 py-3 rounded-xl bg-cta-bg hover:bg-cta-bg-hover text-cta-text text-base font-extrabold inline-flex items-center justify-center gap-2 transition-colors motion-reduce:transition-none cursor-pointer"
-            >
-              <Plus size={20} strokeWidth={2.5} />
-              <span>Add your pitch</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => openWalkthrough()}
-              className="min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-bold text-text-secondary hover:text-text-primary inline-flex items-center justify-center transition-colors motion-reduce:transition-none cursor-pointer"
-            >
-              How it works
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const normalizedPitchStatus = String(activePitch?.status || "").toLowerCase();
-  const pitchStatusStripMessage =
-    normalizedPitchStatus === "pending_approval" ||
-    normalizedPitchStatus === "pending_review" ||
-    normalizedPitchStatus === "pending_inspection"
-      ? "Your pitch is in review. Players cannot book it until it is approved."
-      : normalizedPitchStatus === "changes_requested"
-      ? "Pitchly asked for changes to your pitch. Open Facilities to see what to fix."
-      : normalizedPitchStatus === "rejected"
-      ? "Your pitch was not approved. Open Facilities to see why."
-      : null;
-
-  return (
-    <div
-      data-tour="owner-today-board"
-      className="w-full max-w-2xl mx-auto space-y-4 font-sans"
-    >
-      <OwnerSetupChecklist
-        pitches={pitches}
-        bookings={bookings}
-        loading={loadingPitches}
-      />
-
-      {/* Match-day Sound Notice & Gate Check-In */}
-      <div
-        data-tour="owner-sound-toggle"
-        className="rounded-2xl bg-surface-card border border-border-subtle px-4 py-3 flex flex-wrap items-center justify-between gap-2.5"
-      >
-        <p className="text-sm sm:text-base font-semibold text-text-secondary flex-1 min-w-[180px]">
-          Keep this app open on match days so you hear about new bookings.
-        </p>
-        <div className="flex items-center gap-2 shrink-0">
+      {/* Top Operations Strip: Quick Utility Actions + Mobile/Tablet Pane Switcher */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        {/* Mobile & Tablet Segmented Switcher (< lg) */}
+        <div
+          role="tablist"
+          aria-label="Operations Desk View"
+          className="lg:hidden grid grid-cols-2 p-1 rounded-xl bg-surface-card border border-border-subtle"
+        >
           <button
             type="button"
-            onClick={() => setShowGateCheckIn(true)}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-cta-bg hover:bg-cta-bg-hover text-cta-text text-sm font-extrabold inline-flex items-center gap-2 shrink-0 transition-colors cursor-pointer active:scale-[0.98]"
+            role="tab"
+            aria-selected={mobilePane === "QUEUE"}
+            onClick={() => setMobilePane("QUEUE")}
+            className={`min-h-[42px] px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+              mobilePane === "QUEUE"
+                ? "bg-primary-lime text-[#0A1006] font-extrabold shadow-xs"
+                : "text-text-secondary hover:text-text-primary"
+            }`}
           >
-            <QrCode size={17} />
+            <span>Needs Action</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-md text-[11px] font-extrabold tabular-nums ${
+                mobilePane === "QUEUE"
+                  ? "bg-black/15 text-[#0A1006]"
+                  : allPendingItems.length > 0
+                  ? "bg-amber-500/20 text-amber-600 dark:text-amber-400"
+                  : "bg-surface-raised text-text-tertiary"
+              }`}
+            >
+              {allPendingItems.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobilePane === "AVAILABILITY"}
+            onClick={() => setMobilePane("AVAILABILITY")}
+            className={`min-h-[42px] px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+              mobilePane === "AVAILABILITY"
+                ? "bg-primary-lime text-[#0A1006] font-extrabold shadow-xs"
+                : "text-text-secondary hover:text-text-primary"
+            }`}
+          >
+            <Calendar size={14} />
+            <span>Availability</span>
+          </button>
+        </div>
+
+        {/* Desktop Summary Context (lg+) */}
+        <div className="hidden lg:flex items-center gap-4 text-xs text-text-secondary">
+          <div className="flex items-center gap-2">
+            <span className="font-bold text-text-primary tabular-nums">
+              {allPendingItems.length}
+            </span>
+            <span>pending across all dates</span>
+          </div>
+          <span className="text-border-prominent">·</span>
+          <div className="flex items-center gap-2">
+            <span className="font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+              {slotSummary.open}
+            </span>
+            <span>open slots on {formatShortDate(selectedDate, todayStr, tomorrowStr)}</span>
+          </div>
+          <span className="text-border-prominent">·</span>
+          <div className="flex items-center gap-2">
+            <span className="font-bold text-text-primary tabular-nums">
+              {slotSummary.booked}
+            </span>
+            <span>confirmed</span>
+          </div>
+        </div>
+
+        {/* Desk Quick Utility Controls */}
+        <div className="flex items-center gap-2 justify-end">
+          <button
+            type="button"
+            onClick={() => setIsGateCheckInOpen(true)}
+            className="min-h-[40px] px-3.5 py-2 rounded-xl bg-surface-card hover:bg-surface-raised border border-border-subtle text-text-primary text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer"
+          >
+            <QrCode size={15} className="text-primary-lime" />
             <span>Gate Check-In</span>
           </button>
+
           {onToggleSound && (
             <button
               type="button"
+              data-tour="owner-sound-toggle"
               onClick={onToggleSound}
-              aria-pressed={soundEnabled}
-              className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-sm font-extrabold inline-flex items-center gap-2 shrink-0 transition-colors cursor-pointer active:scale-[0.98] ${
+              title={soundEnabled ? "Mute new booking alerts" : "Enable new booking alerts"}
+              aria-label={soundEnabled ? "Mute booking alert sound" : "Enable booking alert sound"}
+              className={`min-h-[40px] px-3 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 soundEnabled
-                  ? "bg-[#22C55E]/15 border-[#22C55E]/40 text-[#15803D] dark:text-[#4ADE80]"
-                  : "bg-surface-raised border-border-subtle text-text-secondary"
+                  ? "bg-surface-card border-border-subtle text-text-primary hover:bg-surface-raised"
+                  : "bg-surface-raised border-border-subtle text-text-tertiary hover:text-text-secondary"
               }`}
             >
-              {soundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
-              <span>{soundEnabled ? "Sound: On" : "Sound: Off"}</span>
+              {soundEnabled ? (
+                <Volume2 size={15} className="text-emerald-500" />
+              ) : (
+                <VolumeX size={15} />
+              )}
+              <span className="hidden sm:inline">{soundEnabled ? "Alerts On" : "Muted"}</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* One-time Owner Tip */}
-      <TipCard audience="owner" tipId="owner-today" title="Your Today board">
-        <p>
-          Each hour shows its status: FREE (tap to add a walk-in or close the slot), BEING BOOKED (someone is booking this now), BOOKED (confirmed booking), BLOCKED (walk-in or closed slot), WAITING FOR YOUR OK (payment sent or unpaid hold—review it and confirm or decline), or PROBLEM (payment problem being checked).
-        </p>
-        <p className="mt-1.5">
-          Keep this app open on match days. You only hear about new bookings while Pitchly is open.
-        </p>
-      </TipCard>
-
-      {/* Toast Feedback */}
-      {toast && (
-        <div
-          role="status"
-          className={`rounded-2xl border p-4 flex items-center justify-between gap-3 ${
-            toast.type === "success"
-              ? "bg-[#22C55E]/15 border-[#22C55E]/40 text-text-primary"
-              : "bg-[#EF4444]/15 border-[#EF4444]/40 text-text-primary"
+      {/* ═══════════════════════════════════════════════════════════════════ */}
+      {/* MAIN SPLIT ACTION DESK (5 cols Pending Queue + 7 cols Availability) */}
+      {/* ═══════════════════════════════════════════════════════════════════ */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* ─────────────────────────────────────────────────────────────── */}
+        {/* LEFT PANE: PRIORITIZED PENDING BOOKINGS QUEUE                   */}
+        {/* ─────────────────────────────────────────────────────────────── */}
+        <section
+          aria-label="Pending booking approvals"
+          className={`lg:col-span-5 space-y-3 ${
+            mobilePane === "QUEUE" ? "block" : "hidden lg:block"
           }`}
         >
-          <div className="flex items-center gap-3 min-w-0">
-            {toast.type === "success" ? (
-              <CheckCircle2 size={22} className="text-[#22C55E] shrink-0" />
-            ) : (
-              <AlertCircle size={22} className="text-[#EF4444] shrink-0" />
-            )}
-            <p className="text-base font-bold break-words">{toast.message}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            aria-label="Close message"
-            className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-text-secondary hover:text-text-primary shrink-0 cursor-pointer"
-          >
-            <X size={20} />
-          </button>
-        </div>
-      )}
-
-      {/* Pitch Selector (only shown when owner has more than one pitch) */}
-      {pitches.length > 1 && (
-        <div className="space-y-2">
-          <p className="text-sm font-bold text-text-secondary">Choose pitch</p>
-          <div className="flex flex-wrap gap-2">
-            {pitches.map((pitch) => {
-              const active = pitch.id === activePitch?.id;
-              return (
-                <button
-                  key={pitch.id}
-                  type="button"
-                  onClick={() => setSelectedPitchId(pitch.id)}
-                  className={`min-h-[48px] px-4 py-2.5 rounded-xl text-base font-bold border transition-colors cursor-pointer active:scale-[0.98] break-words text-left ${
-                    active
-                      ? "bg-primary-lime text-accent-text border-primary-lime"
-                      : "bg-surface-card text-text-primary border-border-subtle hover:border-border-prominent"
-                  }`}
-                >
-                  {pitch.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Active Pitch Status Strip (shown when active pitch is not live) */}
-      {pitchStatusStripMessage && (
-        <div
-          role="status"
-          className="rounded-2xl bg-amber-500/20 border border-amber-500/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        >
-          <div className="flex items-start gap-3 min-w-0">
-            <AlertCircle size={20} className="text-text-primary shrink-0 mt-0.5" aria-hidden="true" />
-            <p className="text-sm font-bold text-text-primary leading-relaxed">
-              {pitchStatusStripMessage}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate("/owner/pitches")}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-cta-bg hover:bg-cta-bg-hover text-cta-text text-sm font-extrabold shrink-0 transition-colors motion-reduce:transition-none cursor-pointer"
-          >
-            Open Facilities
-          </button>
-        </div>
-      )}
-
-      {/* Date Strip: Yesterday · Today · Tomorrow · Pick a date */}
-      <div className="space-y-2">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <button
-            type="button"
-            onClick={() => setSelectedDate(yesterdayStr)}
-            className={`min-h-[48px] px-3 py-2.5 rounded-xl text-base font-bold border transition-colors cursor-pointer active:scale-[0.98] ${
-              isYesterday
-                ? "bg-primary-lime text-accent-text border-primary-lime"
-                : "bg-surface-card text-text-primary border-border-subtle hover:border-border-prominent"
-            }`}
-          >
-            Yesterday
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSelectedDate(todayStr)}
-            className={`min-h-[48px] px-3 py-2.5 rounded-xl text-base font-bold border transition-colors cursor-pointer active:scale-[0.98] ${
-              isToday
-                ? "bg-primary-lime text-accent-text border-primary-lime"
-                : "bg-surface-card text-text-primary border-border-subtle hover:border-border-prominent"
-            }`}
-          >
-            Today
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSelectedDate(tomorrowStr)}
-            className={`min-h-[48px] px-3 py-2.5 rounded-xl text-base font-bold border transition-colors cursor-pointer active:scale-[0.98] ${
-              isTomorrow
-                ? "bg-primary-lime text-accent-text border-primary-lime"
-                : "bg-surface-card text-text-primary border-border-subtle hover:border-border-prominent"
-            }`}
-          >
-            Tomorrow
-          </button>
-
-          <label
-            className={`relative min-h-[48px] px-3 py-2.5 rounded-xl text-base font-bold border transition-colors cursor-pointer flex items-center justify-center gap-2 ${
-              isCustomDate
-                ? "bg-primary-lime text-accent-text border-primary-lime"
-                : "bg-surface-card text-text-primary border-border-subtle hover:border-border-prominent"
-            }`}
-          >
-            <Calendar size={18} className="shrink-0" />
-            <span className="truncate">Pick a date</span>
-            <input
-              ref={dateInputRef}
-              type="date"
-              aria-label="Pick a date"
-              value={selectedDate}
-              onChange={(e) => {
-                if (e.target.value) {
-                  setSelectedDate(e.target.value);
-                }
-              }}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-            />
-          </label>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <p className="text-base font-bold text-text-primary">
-            {activePitch?.name}
-          </p>
-          <p className="text-sm font-semibold text-text-secondary">
-            {formatReadableDate(selectedDate)}
-          </p>
-        </div>
-      </div>
-
-      {/* Waiting for OK Banner */}
-      {dayWaitingCount > 0 && (
-        <button
-          type="button"
-          onClick={handleJumpToFirstWaiting}
-          className="w-full min-h-[52px] px-4 py-3.5 rounded-2xl bg-amber-500/20 border-2 border-amber-500/60 text-text-primary flex items-center justify-between gap-3 text-left transition-colors cursor-pointer active:scale-[0.99]"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <Clock size={22} className="text-amber-500 shrink-0" />
-            <span className="text-base font-extrabold break-words">
-              {dayWaitingCount === 1
-                ? "1 booking needs your OK"
-                : `${dayWaitingCount} bookings need your OK`}
-            </span>
-          </div>
-          <span className="text-sm font-bold text-amber-600 dark:text-amber-300 shrink-0">
-            Show me
-          </span>
-        </button>
-      )}
-
-      {/* Empty Day Notice */}
-      {activeBookingCount === 0 && (
-        <div className="rounded-2xl bg-surface-card border border-border-subtle p-4 flex items-center gap-3">
-          <CheckCircle2 size={22} className="text-[#22C55E] shrink-0" />
-          <p className="text-base font-semibold text-text-primary">
-            {allSlotsFree
-              ? isToday
-                ? "No bookings yet today. All your slots are open."
-                : "No bookings yet for this day. All your slots are open."
-              : isToday
-              ? "No player bookings yet today."
-              : "No player bookings yet for this day."}
-          </p>
-        </div>
-      )}
-
-      {/* Single-Column Time Slot List */}
-      <div className="space-y-3">
-        {slotRows.map((row) => {
-          const timeLabel = formatSlotRange12(row.hour);
-
-          if (row.kind === "FREE") {
-            return (
-              <button
-                key={row.time}
-                id={`today-slot-${row.hour}`}
-                type="button"
-                onClick={() => openBlockSheet(row.time, row.hour)}
-                className="w-full text-left rounded-2xl bg-surface-card hover:bg-surface-raised/60 border border-border-subtle hover:border-border-prominent p-4 min-h-[64px] flex flex-wrap items-center justify-between gap-3 transition-colors cursor-pointer active:scale-[0.99]"
-              >
-                <div className="space-y-0.5 min-w-0">
-                  <p className="text-base font-extrabold text-text-primary tabular-nums">
-                    {timeLabel}
-                  </p>
-                  <p className="text-sm font-medium text-text-secondary">
-                    Tap to add walk-in or close slot
-                  </p>
-                </div>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#22C55E]/15 text-[#15803D] dark:text-[#4ADE80] border border-[#22C55E]/35 text-sm font-extrabold shrink-0">
-                  <CheckCircle2 size={17} className="shrink-0" />
-                  <span>FREE</span>
-                </div>
-              </button>
-            );
-          }
-
-          if (row.kind === "HELD") {
-            return (
-              <div
-                key={row.time}
-                id={`today-slot-${row.hour}`}
-                className="rounded-2xl bg-surface-raised/70 border border-border-subtle p-4 space-y-2"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-base font-extrabold text-text-primary tabular-nums">
-                    {timeLabel}
-                  </p>
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-500/15 text-slate-700 dark:text-slate-300 border border-slate-500/35 text-sm font-extrabold">
-                    <Hourglass size={17} className="shrink-0" />
-                    <span>BEING BOOKED</span>
-                  </div>
-                </div>
-                <p className="text-base font-semibold text-text-secondary">
-                  Someone is booking this now
-                </p>
-              </div>
-            );
-          }
-
-          if (row.kind === "BOOKED_UNAVAILABLE") {
-            return (
-              <div
-                key={row.time}
-                id={`today-slot-${row.hour}`}
-                className="rounded-2xl bg-surface-card border border-[#38BDF8]/40 p-4 space-y-2"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-base font-extrabold text-text-primary tabular-nums">
-                    {timeLabel}
-                  </p>
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0284C7]/15 text-[#0369A1] dark:text-[#38BDF8] border border-[#38BDF8]/40 text-sm font-extrabold">
-                    <Ticket size={17} className="shrink-0" />
-                    <span>BOOKED</span>
-                  </div>
-                </div>
-                <p className="text-base font-semibold text-text-secondary">
-                  Booked (details not available)
-                </p>
-              </div>
-            );
-          }
-
-          if (row.kind === "BLOCKED") {
-            const fallbackNoteKey = activePitch
-              ? `${activePitch.id}_${selectedDate}_${row.time}`.replace(/[\/\s—:]/g, "-")
-              : row.slot.id;
-            const slotNote = slotNotesByKey[row.slot.id] || slotNotesByKey[fallbackNoteKey];
-            const blockedInfo = formatBlockedReason(row.slot, slotNote);
-            return (
-              <div
-                key={row.time}
-                id={`today-slot-${row.hour}`}
-                className="rounded-2xl bg-surface-raised/70 border border-border-subtle p-4 space-y-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-base font-extrabold text-text-primary tabular-nums">
-                    {timeLabel}
-                  </p>
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-500/15 text-slate-700 dark:text-slate-300 border border-slate-500/35 text-sm font-extrabold">
-                    <Ban size={17} className="shrink-0" />
-                    <span>BLOCKED</span>
-                  </div>
-                </div>
-
-                <div className="space-y-2 pt-2 border-t border-border-subtle">
-                  <p className="text-base font-semibold text-text-primary break-words">
-                    {blockedInfo.summary}
-                  </p>
-
-                  {blockedInfo.phone && (
-                    <a
-                      href={`tel:${blockedInfo.phone.replace(/\s+/g, "")}`}
-                      className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-surface-card border border-border-subtle text-base font-bold text-text-primary hover:border-border-prominent active:scale-[0.98] transition-colors"
-                    >
-                      <Phone size={18} className="text-[#22C55E] shrink-0" />
-                      <span className="tabular-nums">{blockedInfo.phone}</span>
-                    </a>
-                  )}
-
-                  <div className="pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setUnblockTarget({ time: row.time, hour: row.hour })}
-                      className="w-full sm:w-auto min-h-[48px] px-4 py-2.5 rounded-xl bg-surface-card hover:bg-surface-raised border border-border-prominent text-text-primary text-base font-extrabold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.98]"
-                    >
-                      <span>Open this slot again</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          }
-
-          const booking = row.booking;
-          const customerName =
-            booking.userName || (booking as any).playerName || "Customer";
-          const customerPhone =
-            booking.playerPhone || (booking as any).userPhone || "";
-
-          if (row.kind === "PROBLEM") {
-            return (
-              <div
-                key={row.time}
-                id={`today-slot-${row.hour}`}
-                className="rounded-2xl bg-surface-card border-2 border-[#EF4444]/50 p-4 space-y-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-base font-extrabold text-text-primary tabular-nums">
-                    {timeLabel}
-                  </p>
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EF4444]/15 text-[#DC2626] dark:text-[#F87171] border border-[#EF4444]/40 text-sm font-extrabold">
-                    <AlertTriangle size={17} className="shrink-0" />
-                    <span>PROBLEM</span>
-                  </div>
-                </div>
-
-                <div className="space-y-2 pt-2 border-t border-border-subtle">
-                  <p className="text-base font-semibold text-[#DC2626] dark:text-[#F87171]">
-                    Payment problem. The Pitchly team is checking it.
-                  </p>
-
-                  <p className="text-base font-bold text-text-primary break-words">
-                    {customerName}
-                  </p>
-
-                  {customerPhone && (
-                    <a
-                      href={`tel:${customerPhone.replace(/\s+/g, "")}`}
-                      className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-surface-raised border border-border-subtle text-base font-bold text-text-primary hover:border-border-prominent active:scale-[0.98] transition-colors"
-                    >
-                      <Phone size={18} className="text-[#22C55E] shrink-0" />
-                      <span className="tabular-nums">{customerPhone}</span>
-                    </a>
-                  )}
-                </div>
-              </div>
-            );
-          }
-
-          const moneyText = formatMoneyLine(
-            booking,
-            row.kind,
-            row.kind === "WAITING" ? row.variant : undefined
-          );
-          const isBusy = processingId === booking.id;
-
-          if (row.kind === "BOOKED") {
-            return (
-              <div
-                key={row.time}
-                id={`today-slot-${row.hour}`}
-                className="rounded-2xl bg-surface-card border border-[#38BDF8]/40 p-4 space-y-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-base font-extrabold text-text-primary tabular-nums">
-                    {timeLabel}
-                  </p>
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0284C7]/15 text-[#0369A1] dark:text-[#38BDF8] border border-[#38BDF8]/40 text-sm font-extrabold">
-                    <Ticket size={17} className="shrink-0" />
-                    <span>BOOKED</span>
-                  </div>
-                </div>
-
-                <div className="space-y-2 pt-2 border-t border-border-subtle">
-                  <p className="text-base font-bold text-text-primary break-words">
-                    {customerName}
-                  </p>
-
-                  {customerPhone && (
-                    <a
-                      href={`tel:${customerPhone.replace(/\s+/g, "")}`}
-                      className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-surface-raised border border-border-subtle text-base font-bold text-text-primary hover:border-border-prominent active:scale-[0.98] transition-colors"
-                    >
-                      <Phone size={18} className="text-[#22C55E] shrink-0" />
-                      <span className="tabular-nums">{customerPhone}</span>
-                    </a>
-                  )}
-
-                  <p className="text-base font-semibold text-text-secondary break-words tabular-nums">
-                    {moneyText}
-                  </p>
-
-                  {booking.paymentProofUrl && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProofLoadFailed(false);
-                        setProofPreviewUrl(booking.paymentProofUrl!);
-                      }}
-                      className="min-h-[44px] px-4 py-2 rounded-xl bg-surface-raised border border-border-subtle text-base font-bold text-[#0284C7] dark:text-[#38BDF8] inline-flex items-center gap-2 cursor-pointer active:scale-[0.98]"
-                    >
-                      <ImageIcon size={18} className="shrink-0" />
-                      <span>See proof</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          }
-
-          // WAITING FOR YOUR OK row
-          return (
-            <div
-              key={row.time}
-              id={`today-slot-${row.hour}`}
-              className="rounded-2xl bg-surface-card border-2 border-amber-500/60 p-4 space-y-3"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <p className="text-base font-extrabold text-text-primary tabular-nums">
-                  {timeLabel}
-                </p>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/50 text-sm font-extrabold">
-                  <Clock size={17} className="shrink-0" />
-                  <span>WAITING FOR YOUR OK</span>
-                </div>
-              </div>
-
-              <p className="text-sm font-extrabold text-amber-700 dark:text-amber-300">
-                {row.variant}
-              </p>
-
-              <div className="space-y-2 pt-2 border-t border-border-subtle">
-                <p className="text-base font-bold text-text-primary break-words">
-                  {customerName}
-                </p>
-
-                {customerPhone && (
-                  <a
-                    href={`tel:${customerPhone.replace(/\s+/g, "")}`}
-                    className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-surface-raised border border-border-subtle text-base font-bold text-text-primary hover:border-border-prominent active:scale-[0.98] transition-colors"
+          <div className="rounded-2xl bg-surface-card border border-border-subtle overflow-hidden">
+            {/* Queue Header + Filter Strip */}
+            <div className="p-4 border-b border-border-subtle space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <h2 className="font-display text-sm sm:text-base font-extrabold text-text-primary tracking-tight">
+                    Pending Approvals
+                  </h2>
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-xs font-extrabold tabular-nums ${
+                      allPendingItems.length > 0
+                        ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                        : "bg-surface-raised text-text-tertiary"
+                    }`}
                   >
-                    <Phone size={18} className="text-[#22C55E] shrink-0" />
-                    <span className="tabular-nums">{customerPhone}</span>
-                  </a>
-                )}
+                    {allPendingItems.length}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate("/owner?tab=Bookings")}
+                  className="text-xs font-semibold text-text-secondary hover:text-primary-lime transition-colors cursor-pointer"
+                >
+                  Full Log →
+                </button>
+              </div>
 
-                <p className="text-base font-semibold text-text-secondary break-words tabular-nums">
-                  {moneyText}
-                </p>
-
-                {booking.transactionRef && (
-                  <p className="text-sm font-semibold text-text-secondary break-all">
-                    Payment code: {booking.transactionRef}
-                  </p>
-                )}
-
-                {booking.paymentProofUrl && (
+              {/* Filter Tabs */}
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {(
+                  [
+                    { id: "ALL", label: "All", count: allPendingItems.length },
+                    { id: "PROOF", label: "Proof Sent", count: proofSentCount },
+                    { id: "HOLD", label: "Unpaid Hold", count: unpaidHoldCount },
+                  ] as const
+                ).map((f) => (
                   <button
+                    key={f.id}
                     type="button"
-                    onClick={() => {
-                      setProofLoadFailed(false);
-                      setProofPreviewUrl(booking.paymentProofUrl!);
-                    }}
-                    className="min-h-[44px] px-4 py-2 rounded-xl bg-surface-raised border border-border-subtle text-base font-bold text-[#0284C7] dark:text-[#38BDF8] inline-flex items-center gap-2 cursor-pointer active:scale-[0.98]"
+                    onClick={() => setQueueFilter(f.id)}
+                    className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
+                      queueFilter === f.id
+                        ? "bg-text-primary text-app-base"
+                        : "bg-surface-raised text-text-secondary hover:text-text-primary border border-border-subtle"
+                    }`}
                   >
-                    <ImageIcon size={18} className="shrink-0" />
-                    <span>See proof</span>
+                    <span>{f.label}</span>
+                    <span className="tabular-nums opacity-75">{f.count}</span>
                   </button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 pt-2">
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => handleConfirmBooking(booking)}
-                  className="min-h-[48px] px-4 py-3 rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-white text-base font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.98] disabled:opacity-50"
-                >
-                  {isBusy ? (
-                    <Loader2 size={20} className="animate-spin" />
-                  ) : (
-                    <>
-                      <Check size={20} strokeWidth={3} />
-                      <span>Confirm</span>
-                    </>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => setDeclineTarget(booking)}
-                  className="min-h-[48px] px-4 py-3 rounded-xl bg-[#EF4444]/15 hover:bg-[#EF4444]/25 border border-[#EF4444]/50 text-[#DC2626] dark:text-[#F87171] text-base font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.98] disabled:opacity-50"
-                >
-                  <X size={20} strokeWidth={2.5} />
-                  <span>Decline</span>
-                </button>
+                ))}
               </div>
             </div>
-          );
-        })}
+
+            {/* Queue Body */}
+            <div className="divide-y divide-border-subtle lg:max-h-[calc(100vh-15.5rem)] lg:overflow-y-auto">
+              {filteredPendingItems.length === 0 ? (
+                <div className="p-8 text-center space-y-3">
+                  <div className="w-11 h-11 mx-auto rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
+                    <Inbox size={22} />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm font-extrabold text-text-primary">
+                      {allPendingItems.length === 0
+                        ? "All caught up"
+                        : "No requests in this filter"}
+                    </p>
+                    <p className="text-xs text-text-secondary max-w-xs mx-auto leading-relaxed">
+                      {allPendingItems.length === 0
+                        ? "New player bookings and Mobile Money proofs will appear here automatically."
+                        : "Switch to All to see other waiting requests."}
+                    </p>
+                  </div>
+                  {allPendingItems.length === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setMobilePane("AVAILABILITY")}
+                      className="lg:hidden min-h-[40px] px-4 py-2 rounded-xl bg-surface-raised border border-border-subtle text-xs font-bold text-text-primary cursor-pointer"
+                    >
+                      Open Live Availability
+                    </button>
+                  )}
+                </div>
+              ) : (
+                filteredPendingItems.map(({ booking, variant }) => {
+                  const isSelected = selectedBookingId === booking.id;
+                  const isProcessing = processingId === booking.id;
+                  const isRejecting = rejectingId === booking.id;
+                  const isConflictConfirming = conflictApproveId === booking.id;
+                  const conflict = conflictAnalysis.get(booking.id);
+                  const playerName =
+                    booking.userName || (booking as any).playerName || "Player";
+                  const playerPhone =
+                    (booking as any).userPhone || (booking as any).playerPhone || "";
+                  const pitchLabel =
+                    pitchNameById.get(booking.pitchId || booking.turfId || "") ||
+                    booking.pitchName ||
+                    booking.turfName ||
+                    "Pitch";
+                  const dateBadge = formatShortDate(
+                    booking.date,
+                    todayStr,
+                    tomorrowStr
+                  );
+                  const timeSpan = formatBookingTimeSpan(booking);
+                  const moneyText = formatMoneySummary(booking, "WAITING", variant);
+                  const holdLeft =
+                    variant === "Not paid yet"
+                      ? formatHoldRemaining(booking.holdExpiresAt)
+                      : null;
+                  const txRef = (booking as any).transactionRef as string | undefined;
+
+                  return (
+                    <article
+                      key={booking.id}
+                      onClick={() => focusBookingOnSchedule(booking, false)}
+                      className={`p-4 transition-colors cursor-pointer relative ${
+                        isSelected
+                          ? "bg-primary-lime/[0.06] ring-1 ring-inset ring-primary-lime/40"
+                          : "hover:bg-surface-raised/60"
+                      }`}
+                    >
+                      {/* Top Row: Urgency Status + Date/Time */}
+                      <div className="flex items-start justify-between gap-2 mb-2">
+                        <div className="flex items-center gap-2 flex-wrap min-w-0">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wide ${
+                              variant === "Payment sent"
+                                ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                                : "bg-surface-raised text-text-secondary border border-border-subtle"
+                            }`}
+                          >
+                            {variant === "Payment sent" ? (
+                              <Clock size={11} />
+                            ) : (
+                              <Hourglass size={11} />
+                            )}
+                            {variant}
+                          </span>
+                          {holdLeft && (
+                            <span className="text-[11px] font-semibold text-text-tertiary tabular-nums">
+                              {holdLeft}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-xs font-bold text-text-primary tabular-nums shrink-0">
+                          {dateBadge} · {timeSpan}
+                        </span>
+                      </div>
+
+                      {/* Player & Pitch Info */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <h3 className="text-sm font-extrabold text-text-primary truncate">
+                            {playerName}
+                          </h3>
+                          <p className="text-xs text-text-secondary truncate">
+                            {pitchLabel}
+                            {playerPhone ? ` · ${playerPhone}` : ""}
+                          </p>
+                          <p className="text-xs font-bold text-text-primary tabular-nums pt-0.5">
+                            {moneyText}
+                          </p>
+                        </div>
+
+                        {/* Payment Receipt Thumbnail (Instant Zoom) */}
+                        {booking.paymentProofUrl && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPreviewReceipt({
+                                url: booking.paymentProofUrl!,
+                                playerName,
+                                amountText: moneyText,
+                                refCode: txRef,
+                              });
+                            }}
+                            aria-label="Inspect payment receipt"
+                            className="group relative w-14 h-14 rounded-xl overflow-hidden border border-border-prominent shrink-0 bg-surface-raised cursor-pointer"
+                          >
+                            <img
+                              src={booking.paymentProofUrl}
+                              alt={`Payment proof from ${playerName}`}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                            />
+                            <span className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                              <Eye size={16} />
+                            </span>
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Transaction Reference (if present) */}
+                      {txRef && (
+                        <div className="mt-2 flex items-center gap-2 text-[11px] text-text-secondary">
+                          <span className="uppercase tracking-wider font-semibold text-text-tertiary">
+                            Ref
+                          </span>
+                          <code className="font-mono text-xs font-bold text-text-primary bg-surface-raised px-2 py-0.5 rounded border border-border-subtle">
+                            {txRef}
+                          </code>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCopyRef(booking.id, txRef);
+                            }}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-text-secondary hover:text-primary-lime cursor-pointer"
+                          >
+                            {copiedRefId === booking.id ? (
+                              <>
+                                <Check size={12} className="text-emerald-500" />
+                                <span className="text-emerald-500">Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy size={12} />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Live Slot Conflict / Status Strip */}
+                      {conflict?.hasConfirmedConflict ? (
+                        <div className="mt-2.5 px-2.5 py-1.5 rounded-lg bg-red-500/10 border border-red-500/25 flex items-center justify-between gap-2 text-xs font-semibold text-red-600 dark:text-red-400">
+                          <span className="flex items-center gap-1.5">
+                            <ShieldAlert size={14} className="shrink-0" />
+                            Overlaps an already confirmed booking
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              focusBookingOnSchedule(booking, true);
+                            }}
+                            className="lg:hidden underline text-[11px] font-bold shrink-0 cursor-pointer"
+                          >
+                            Schedule
+                          </button>
+                        </div>
+                      ) : conflict?.hasCompetingPending ? (
+                        <div className="mt-2.5 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25 flex items-center justify-between gap-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                          <span className="flex items-center gap-1.5">
+                            <AlertTriangle size={14} className="shrink-0" />
+                            Multiple requests for this same hour
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              focusBookingOnSchedule(booking, true);
+                            }}
+                            className="lg:hidden underline text-[11px] font-bold shrink-0 cursor-pointer"
+                          >
+                            Schedule
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="mt-2 flex items-center justify-between text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                          <span className="inline-flex items-center gap-1">
+                            <CheckCircle2 size={12} />
+                            Slot clear on schedule
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              focusBookingOnSchedule(booking, true);
+                            }}
+                            className="lg:hidden text-text-secondary hover:text-text-primary underline font-bold cursor-pointer"
+                          >
+                            Check schedule
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Conflict Safety Inline Bar (only if approving over an existing confirmed booking) */}
+                      {isConflictConfirming && (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="mt-3 p-3 rounded-xl bg-red-500/10 border border-red-500/30 space-y-2.5"
+                        >
+                          <p className="text-xs font-bold text-red-600 dark:text-red-400">
+                            This hour already has a confirmed match. Approve anyway?
+                          </p>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={isProcessing}
+                              onClick={() => executeApprove(booking)}
+                              className="flex-1 min-h-[40px] rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                            >
+                              Approve Anyway
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConflictApproveId(null)}
+                              className="min-h-[40px] px-3 rounded-lg bg-surface-card border border-border-subtle text-xs font-bold text-text-secondary hover:text-text-primary cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Compact Inline Reject Bar (Minimal Prompt: optional 1-line note + 1 tap confirm) */}
+                      {isRejecting ? (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="mt-3 p-3 rounded-xl bg-surface-raised border border-red-500/30 space-y-2.5"
+                        >
+                          <input
+                            type="text"
+                            maxLength={180}
+                            value={rejectNote}
+                            onChange={(e) => setRejectNote(e.target.value)}
+                            placeholder="Optional note to player (e.g. Slot taken, try 7 PM)"
+                            autoFocus
+                            className="w-full min-h-[40px] px-3 rounded-lg bg-surface-card border border-border-subtle focus:border-red-500 text-xs text-text-primary outline-none placeholder:text-text-tertiary"
+                          />
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={isProcessing}
+                              onClick={() => executeReject(booking)}
+                              className="flex-1 min-h-[42px] px-3 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            >
+                              {isProcessing ? (
+                                <Loader2 size={14} className="animate-spin" />
+                              ) : (
+                                <X size={14} strokeWidth={2.5} />
+                              )}
+                              <span>Confirm Reject</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isProcessing}
+                              onClick={() => {
+                                setRejectingId(null);
+                                setRejectNote("");
+                              }}
+                              className="min-h-[42px] px-3.5 rounded-lg bg-surface-card border border-border-subtle text-xs font-bold text-text-secondary hover:text-text-primary cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        /* Primary Quick Action Row */
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="mt-3 flex items-center gap-2"
+                        >
+                          <button
+                            type="button"
+                            disabled={isProcessing}
+                            onClick={() => handleApproveClick(booking)}
+                            className="flex-1 min-h-[44px] px-3.5 rounded-xl bg-primary-lime hover:bg-[#9BE900] text-[#0A1006] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
+                          >
+                            {isProcessing ? (
+                              <Loader2 size={15} className="animate-spin" />
+                            ) : (
+                              <Check size={15} strokeWidth={2.8} />
+                            )}
+                            <span>Approve</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={isProcessing}
+                            onClick={() => {
+                              setRejectingId(booking.id);
+                              setRejectNote("");
+                              setConflictApproveId(null);
+                            }}
+                            className="min-h-[44px] px-3.5 rounded-xl bg-surface-raised hover:bg-red-500/10 border border-border-subtle hover:border-red-500/35 text-text-primary hover:text-red-600 dark:hover:text-red-400 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                          >
+                            <X size={15} strokeWidth={2.5} />
+                            <span>Reject</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={openingChatId === booking.id}
+                            onClick={() => handleChatPlayer(booking)}
+                            title="Message player"
+                            aria-label={`Message ${playerName}`}
+                            className="min-h-[44px] min-w-[44px] rounded-xl bg-surface-raised hover:bg-surface-card border border-border-subtle hover:border-border-prominent text-text-secondary hover:text-text-primary inline-flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            {openingChatId === booking.id ? (
+                              <Loader2 size={15} className="animate-spin" />
+                            ) : (
+                              <MessageSquare size={15} />
+                            )}
+                          </button>
+
+                          {playerPhone && (
+                            <a
+                              href={`tel:${playerPhone}`}
+                              title={`Call ${playerName}`}
+                              aria-label={`Call ${playerName}`}
+                              className="min-h-[44px] min-w-[44px] rounded-xl bg-surface-raised hover:bg-surface-card border border-border-subtle hover:border-border-prominent text-text-secondary hover:text-emerald-500 inline-flex items-center justify-center transition-colors"
+                            >
+                              <Phone size={15} />
+                            </a>
+                          )}
+                        </div>
+                      )}
+                    </article>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* ─────────────────────────────────────────────────────────────── */}
+        {/* RIGHT PANE: SYNCHRONIZED LIVE AVAILABILITY BOARD                */}
+        {/* ─────────────────────────────────────────────────────────────── */}
+        <section
+          aria-label="Live pitch availability schedule"
+          className={`lg:col-span-7 ${
+            mobilePane === "AVAILABILITY" ? "block" : "hidden lg:block"
+          }`}
+        >
+          <div className="rounded-2xl bg-surface-card border border-border-subtle overflow-hidden">
+            {/* Board Header: Pitch Switcher + Date Bar */}
+            <div className="p-4 border-b border-border-subtle space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="font-display text-sm sm:text-base font-extrabold text-text-primary tracking-tight">
+                      Live Availability
+                    </h2>
+                    {selectedPendingBooking &&
+                      (selectedPendingBooking.pitchId || selectedPendingBooking.turfId) ===
+                        activePitch?.id &&
+                      selectedPendingBooking.date === selectedDate && (
+                        <span className="text-[11px] font-semibold text-primary-lime">
+                          · Synced to selected request
+                        </span>
+                      )}
+                  </div>
+                  <p className="text-xs text-text-secondary mt-0.5">
+                    {activePitch?.name} · {formatReadableDate(selectedDate)}
+                  </p>
+                </div>
+
+                {/* Multi-Pitch Selector */}
+                {pitches.length > 1 && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                    {pitches.map((p) => {
+                      const isActive = p.id === activePitch?.id;
+                      const pPending = pendingCountByPitch.get(p.id) || 0;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => setSelectedPitchId(p.id)}
+                          className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                            isActive
+                              ? "bg-text-primary text-app-base"
+                              : "bg-surface-raised text-text-secondary hover:text-text-primary border border-border-subtle"
+                          }`}
+                        >
+                          <span className="truncate max-w-[140px]">{p.name}</span>
+                          {pPending > 0 && (
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold tabular-nums ${
+                                isActive
+                                  ? "bg-primary-lime text-[#0A1006]"
+                                  : "bg-amber-500/20 text-amber-600 dark:text-amber-400"
+                              }`}
+                            >
+                              {pPending}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Date Switcher + Slot Filter Row */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {[
+                    { label: "Yesterday", val: yesterdayStr, active: isYesterday },
+                    { label: "Today", val: todayStr, active: isToday },
+                    { label: "Tomorrow", val: tomorrowStr, active: isTomorrow },
+                  ].map((d) => (
+                    <button
+                      key={d.label}
+                      type="button"
+                      onClick={() => setSelectedDate(d.val)}
+                      className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        d.active
+                          ? "bg-primary-lime text-[#0A1006] font-extrabold"
+                          : "bg-surface-raised text-text-secondary hover:text-text-primary border border-border-subtle"
+                      }`}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+
+                  <label className="relative inline-flex items-center">
+                    <span className="sr-only">Pick another date</span>
+                    <input
+                      type="date"
+                      value={selectedDate}
+                      onChange={(e) => {
+                        if (e.target.value) setSelectedDate(e.target.value);
+                      }}
+                      className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-bold border outline-none cursor-pointer tabular-nums ${
+                        isCustomDate
+                          ? "bg-primary-lime/15 border-primary-lime text-text-primary"
+                          : "bg-surface-raised border-border-subtle text-text-secondary hover:text-text-primary"
+                      }`}
+                    />
+                  </label>
+                </div>
+
+                {/* Slot Filter Chips */}
+                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                  {(
+                    [
+                      { id: "ALL", label: "All", count: slotRows.length },
+                      { id: "OPEN", label: "Open", count: slotSummary.open },
+                      { id: "WAITING", label: "Waiting", count: slotSummary.waiting },
+                      { id: "BOOKED", label: "Booked", count: slotSummary.booked },
+                      { id: "BLOCKED", label: "Blocked", count: slotSummary.blocked },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setSlotFilter(f.id)}
+                      className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors shrink-0 inline-flex items-center gap-1 cursor-pointer ${
+                        slotFilter === f.id
+                          ? "bg-text-primary text-app-base"
+                          : "text-text-secondary hover:text-text-primary hover:bg-surface-raised"
+                      }`}
+                    >
+                      <span>{f.label}</span>
+                      <span className="tabular-nums opacity-70">{f.count}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Hourly Availability Rows */}
+            <div className="divide-y divide-border-subtle lg:max-h-[calc(100vh-15.5rem)] lg:overflow-y-auto">
+              {loadingSlots && slotRows.length === 0 ? (
+                <div className="p-10 flex flex-col items-center justify-center gap-2 text-xs text-text-secondary">
+                  <Loader2 size={20} className="animate-spin text-primary-lime" />
+                  <span>Loading live slots...</span>
+                </div>
+              ) : filteredSlotRows.length === 0 ? (
+                <div className="p-10 text-center space-y-2">
+                  <p className="text-sm font-bold text-text-primary">
+                    No slots match this filter
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setSlotFilter("ALL")}
+                    className="text-xs font-bold text-primary-lime hover:underline cursor-pointer"
+                  >
+                    Show all hours
+                  </button>
+                </div>
+              ) : (
+                filteredSlotRows.map((row) => {
+                  const isHighlighted = highlightedHours.has(row.hour);
+
+                  if (row.kind === "FREE") {
+                    return (
+                      <div
+                        key={row.hour}
+                        id={`desk-slot-${row.hour}`}
+                        className={`px-4 py-3 flex items-center justify-between gap-3 transition-colors ${
+                          isHighlighted
+                            ? "bg-primary-lime/12 ring-2 ring-inset ring-primary-lime"
+                            : "hover:bg-surface-raised/50"
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="w-1 h-7 rounded-full bg-emerald-500/70 shrink-0" />
+                          <div className="min-w-0">
+                            <p className="text-xs sm:text-sm font-extrabold text-text-primary tabular-nums">
+                              {formatHourRange24(row.hour)}
+                            </p>
+                            <p className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+                              Open for online booking
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => openBlockSheet(row.time, row.hour)}
+                          className="min-h-[38px] px-3 rounded-lg bg-surface-raised hover:bg-surface-card border border-border-subtle hover:border-border-prominent text-xs font-bold text-text-secondary hover:text-text-primary inline-flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
+                        >
+                          <Lock size={13} />
+                          <span>Walk-In / Close</span>
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  if (row.kind === "BLOCKED") {
+                    const note = slotNotes[row.time];
+                    const info = formatBlockedReason(row.slot, note);
+                    return (
+                      <div
+                        key={row.hour}
+                        id={`desk-slot-${row.hour}`}
+                        className={`px-4 py-3 flex items-center justify-between gap-3 bg-surface-raised/40 ${
+                          isHighlighted ? "ring-2 ring-inset ring-primary-lime" : ""
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="w-1 h-8 rounded-full bg-slate-400 dark:bg-zinc-600 shrink-0" />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="text-xs sm:text-sm font-extrabold text-text-primary tabular-nums">
+                                {formatHourRange24(row.hour)}
+                              </p>
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-surface-raised border border-border-subtle text-text-secondary">
+                                {info.isWalkIn ? "Walk-in" : "Closed"}
+                              </span>
+                            </div>
+                            <p className="text-xs text-text-secondary truncate">{info.summary}</p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setUnblockTarget({
+                              time: row.time,
+                              hour: row.hour,
+                              summary: info.summary,
+                            })
+                          }
+                          className="min-h-[38px] px-3 rounded-lg bg-surface-card hover:bg-surface-raised border border-border-subtle text-xs font-bold text-text-primary inline-flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
+                        >
+                          <Unlock size={13} />
+                          <span>Reopen</span>
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  if (row.kind === "WAITING") {
+                    const b = row.booking;
+                    const pName = b.userName || (b as any).playerName || "Player";
+                    const isProcessing = processingId === b.id;
+                    const money = formatMoneySummary(b, "WAITING", row.variant);
+                    return (
+                      <div
+                        key={row.hour}
+                        id={`desk-slot-${row.hour}`}
+                        onClick={() => setSelectedBookingId(b.id)}
+                        className={`px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors cursor-pointer ${
+                          isHighlighted || selectedBookingId === b.id
+                            ? "bg-amber-500/12 ring-2 ring-inset ring-amber-500/60"
+                            : "bg-amber-500/[0.05] hover:bg-amber-500/[0.09]"
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="w-1 h-9 rounded-full bg-amber-500 shrink-0" />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="text-xs sm:text-sm font-extrabold text-text-primary tabular-nums">
+                                {formatHourRange24(row.hour)}
+                              </p>
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase bg-amber-500/20 text-amber-700 dark:text-amber-300">
+                                {row.variant}
+                              </span>
+                            </div>
+                            <p className="text-xs font-semibold text-text-primary truncate">
+                              {pName} ·{" "}
+                              <span className="font-normal text-text-secondary tabular-nums">
+                                {money}
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex items-center gap-1.5 shrink-0"
+                        >
+                          {b.paymentProofUrl && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewReceipt({
+                                  url: b.paymentProofUrl!,
+                                  playerName: pName,
+                                  amountText: money,
+                                  refCode: (b as any).transactionRef,
+                                })
+                              }
+                              title="View receipt"
+                              className="min-h-[38px] min-w-[38px] rounded-lg bg-surface-card border border-border-subtle text-text-secondary hover:text-text-primary inline-flex items-center justify-center cursor-pointer"
+                            >
+                              <ImageIcon size={14} />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={isProcessing}
+                            onClick={() => handleApproveClick(b)}
+                            className="min-h-[38px] px-3 rounded-lg bg-primary-lime hover:bg-[#9BE900] text-[#0A1006] text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          >
+                            {isProcessing ? (
+                              <Loader2 size={13} className="animate-spin" />
+                            ) : (
+                              <Check size={13} strokeWidth={2.8} />
+                            )}
+                            <span>Approve</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isProcessing}
+                            onClick={() => {
+                              setSelectedBookingId(b.id);
+                              setRejectingId(b.id);
+                              setRejectNote("");
+                              setMobilePane("QUEUE");
+                            }}
+                            className="min-h-[38px] px-2.5 rounded-lg bg-surface-card hover:bg-red-500/10 border border-border-subtle hover:border-red-500/35 text-xs font-bold text-text-secondary hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  if (row.kind === "BOOKED") {
+                    const b = row.booking;
+                    const pName = b.userName || (b as any).playerName || "Player";
+                    const pPhone = (b as any).userPhone || (b as any).playerPhone || "";
+                    const isCheckedIn =
+                      String(b.status).toUpperCase() === BookingStatus.CHECKED_IN;
+                    const money = formatMoneySummary(b, "BOOKED");
+
+                    return (
+                      <div
+                        key={row.hour}
+                        id={`desk-slot-${row.hour}`}
+                        className={`px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+                          isHighlighted
+                            ? "bg-red-500/10 ring-2 ring-inset ring-red-500/60"
+                            : "bg-emerald-500/[0.03]"
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="w-1 h-9 rounded-full bg-emerald-600 shrink-0" />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="text-xs sm:text-sm font-extrabold text-text-primary tabular-nums">
+                                {formatHourRange24(row.hour)}
+                              </p>
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                                {isCheckedIn ? "Checked In" : "Confirmed"}
+                              </span>
+                            </div>
+                            <p className="text-xs font-semibold text-text-primary truncate">
+                              {pName} ·{" "}
+                              <span className="font-normal text-text-secondary tabular-nums">
+                                {money}
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {!isCheckedIn && (
+                            <button
+                              type="button"
+                              onClick={() => setIsGateCheckInOpen(true)}
+                              className="min-h-[36px] px-2.5 rounded-lg bg-surface-raised hover:bg-surface-card border border-border-subtle text-xs font-bold text-text-primary inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <QrCode size={13} className="text-primary-lime" />
+                              <span>Check In</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleChatPlayer(b)}
+                            title={`Message ${pName}`}
+                            className="min-h-[36px] min-w-[36px] rounded-lg bg-surface-raised hover:bg-surface-card border border-border-subtle text-text-secondary hover:text-text-primary inline-flex items-center justify-center cursor-pointer"
+                          >
+                            <MessageSquare size={14} />
+                          </button>
+                          {pPhone && (
+                            <a
+                              href={`tel:${pPhone}`}
+                              title={`Call ${pName}`}
+                              className="min-h-[36px] min-w-[36px] rounded-lg bg-surface-raised hover:bg-surface-card border border-border-subtle text-text-secondary hover:text-emerald-500 inline-flex items-center justify-center"
+                            >
+                              <Phone size={14} />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  if (row.kind === "PROBLEM") {
+                    const b = row.booking;
+                    return (
+                      <div
+                        key={row.hour}
+                        id={`desk-slot-${row.hour}`}
+                        className="px-4 py-3 flex items-center justify-between gap-3 bg-red-500/[0.06]"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="w-1 h-8 rounded-full bg-red-600 shrink-0" />
+                          <div className="min-w-0">
+                            <p className="text-xs sm:text-sm font-extrabold text-text-primary tabular-nums">
+                              {formatHourRange24(row.hour)}
+                            </p>
+                            <p className="text-xs font-semibold text-red-600 dark:text-red-400 truncate">
+                              Disputed booking · {b.userName || "Player"}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleChatPlayer(b)}
+                          className="min-h-[36px] px-3 rounded-lg bg-surface-card border border-red-500/30 text-xs font-bold text-red-600 dark:text-red-400 cursor-pointer"
+                        >
+                          Message
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  // HELD or BOOKED_UNAVAILABLE mirror fallback
+                  return (
+                    <div
+                      key={row.hour}
+                      id={`desk-slot-${row.hour}`}
+                      className="px-4 py-3 flex items-center justify-between gap-3 bg-surface-raised/30"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-1 h-7 rounded-full bg-amber-500/60 shrink-0" />
+                        <div>
+                          <p className="text-xs sm:text-sm font-extrabold text-text-primary tabular-nums">
+                            {formatHourRange24(row.hour)}
+                          </p>
+                          <p className="text-xs text-text-secondary">
+                            {row.kind === "HELD"
+                              ? "Checkout in progress (temporary hold)"
+                              : "Slot reserved"}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </section>
       </div>
 
-      {/* Free Slot Action Sheet: Walk-in / Phone Booking OR Close for Maintenance */}
-      {blockTarget && (
+      {/* ═══════════════════════════════════════════════════════════════════ */}
+      {/* MODALS & SHEETS (Receipt Zoom, Walk-In/Block, Reopen, Gate QR)      */}
+      {/* ═══════════════════════════════════════════════════════════════════ */}
+
+      {/* Payment Receipt Lightbox */}
+      {previewReceipt && (
         <div
-          className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
-          onClick={closeBlockSheet}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Payment receipt preview"
+          onClick={() => setPreviewReceipt(null)}
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="block-slot-sheet-title"
-            className="w-full max-w-md rounded-2xl bg-surface-card border border-border-subtle p-5 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
+            className="max-w-lg w-full rounded-2xl bg-surface-card border border-border-subtle overflow-hidden shadow-2xl"
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1">
-                <h3
-                  id="block-slot-sheet-title"
-                  className="text-xl font-extrabold text-text-primary tabular-nums"
-                >
-                  {formatSlotRange12(blockTarget.hour)}
-                </h3>
-                <p className="text-base text-text-secondary">
-                  {blockStep === "choose"
-                    ? "What would you like to do with this free slot?"
-                    : blockStep === "walk_in"
-                    ? "Save a phone or walk-in customer for this slot."
-                    : "Close this slot so players cannot book it."}
+            <div className="p-4 border-b border-border-subtle flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold text-text-primary truncate">
+                  {previewReceipt.playerName}
+                </p>
+                <p className="text-xs text-text-secondary tabular-nums">
+                  {previewReceipt.amountText}
+                  {previewReceipt.refCode ? ` · Ref: ${previewReceipt.refCode}` : ""}
                 </p>
               </div>
               <button
                 type="button"
-                disabled={savingSlotAction}
+                onClick={() => setPreviewReceipt(null)}
+                aria-label="Close receipt preview"
+                className="min-h-[40px] min-w-[40px] rounded-xl bg-surface-raised text-text-secondary hover:text-text-primary flex items-center justify-center cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="bg-black flex items-center justify-center max-h-[72vh] overflow-auto">
+              <img
+                src={previewReceipt.url}
+                alt="Mobile Money receipt proof"
+                referrerPolicy="no-referrer"
+                className="w-full h-auto max-h-[72vh] object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Walk-In / Maintenance Block Sheet */}
+      {blockTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={closeBlockSheet}
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-surface-card border border-border-subtle p-5 sm:p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="font-display text-base font-extrabold text-text-primary">
+                  Manage {formatHourRange24(blockTarget.hour)}
+                </h3>
+                <p className="text-xs text-text-secondary mt-0.5">
+                  {activePitch?.name} · {formatShortDate(selectedDate, todayStr, tomorrowStr)}
+                </p>
+              </div>
+              <button
+                type="button"
                 onClick={closeBlockSheet}
                 aria-label="Close"
-                className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-text-secondary hover:text-text-primary bg-surface-raised shrink-0 cursor-pointer"
+                className="min-h-[38px] min-w-[38px] rounded-lg bg-surface-raised text-text-secondary hover:text-text-primary flex items-center justify-center cursor-pointer"
               >
-                <X size={20} />
+                <X size={17} />
               </button>
             </div>
 
             {blockStep === "choose" && (
-              <div className="space-y-3">
+              <div className="grid grid-cols-1 gap-2.5">
                 <button
                   type="button"
-                  onClick={() => {
-                    setBlockFormError("");
-                    setBlockStep("walk_in");
-                  }}
-                  className="w-full min-h-[54px] px-4 py-3.5 rounded-xl bg-primary-lime hover:bg-[#96E600] text-accent-text text-base font-extrabold flex items-center justify-center gap-2.5 transition-colors cursor-pointer active:scale-[0.98]"
+                  onClick={() => setBlockStep("walkin")}
+                  className="w-full p-4 rounded-xl bg-surface-raised hover:bg-surface-card border border-border-subtle hover:border-primary-lime text-left flex items-center gap-3.5 transition-all cursor-pointer"
                 >
-                  <UserPlus size={20} strokeWidth={2.5} />
-                  <span>Booked by phone or walk-in</span>
+                  <div className="w-10 h-10 rounded-xl bg-primary-lime/15 text-primary-lime flex items-center justify-center shrink-0">
+                    <UserPlus size={19} />
+                  </div>
+                  <div>
+                    <p className="text-sm font-extrabold text-text-primary">
+                      Record Walk-In / Phone Booking
+                    </p>
+                    <p className="text-xs text-text-secondary mt-0.5">
+                      Reserve this hour for an offline team so players cannot double-book it.
+                    </p>
+                  </div>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setBlockFormError("");
-                    setBlockStep("maintenance");
-                  }}
-                  className="w-full min-h-[54px] px-4 py-3.5 rounded-xl bg-surface-raised hover:bg-surface-raised/80 border border-border-prominent text-text-primary text-base font-extrabold flex items-center justify-center gap-2.5 transition-colors cursor-pointer active:scale-[0.98]"
+                  onClick={() => setBlockStep("maintenance")}
+                  className="w-full p-4 rounded-xl bg-surface-raised hover:bg-surface-card border border-border-subtle hover:border-border-prominent text-left flex items-center gap-3.5 transition-all cursor-pointer"
                 >
-                  <Wrench size={20} />
-                  <span>Close this slot (maintenance)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={closeBlockSheet}
-                  className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-surface-card border border-border-subtle text-text-secondary text-base font-bold flex items-center justify-center cursor-pointer active:scale-[0.98]"
-                >
-                  Go back
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
+                    <Wrench size={19} />
+                  </div>
+                  <div>
+                    <p className="text-sm font-extrabold text-text-primary">
+                      Close for Maintenance / Event
+                    </p>
+                    <p className="text-xs text-text-secondary mt-0.5">
+                      Hide this hour from players until you reopen it.
+                    </p>
+                  </div>
                 </button>
               </div>
             )}
 
-            {blockStep === "walk_in" && (
-              <form onSubmit={handleSaveWalkIn} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="walkin-customer-name"
-                    className="block text-base font-bold text-text-primary"
-                  >
-                    Customer name
+            {blockStep === "walkin" && (
+              <form onSubmit={handleSaveWalkIn} className="space-y-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-text-secondary mb-1">
+                    Customer / Team Name *
                   </label>
                   <input
-                    id="walkin-customer-name"
                     type="text"
                     required
-                    maxLength={120}
                     value={walkInName}
-                    onChange={(e) => {
-                      setWalkInName(e.target.value);
-                      if (blockFormError) setBlockFormError("");
-                    }}
-                    placeholder="e.g. John Mukasa"
-                    className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-app-base border border-border-prominent text-base text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-lime"
+                    onChange={(e) => setWalkInName(e.target.value)}
+                    placeholder="e.g. Ntinda Warriors FC"
+                    autoFocus
+                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-surface-raised border border-border-subtle focus:border-primary-lime text-sm text-text-primary outline-none"
                   />
-                  {blockFormError && (
-                    <p className="text-sm font-bold text-[#EF4444]">{blockFormError}</p>
-                  )}
                 </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="walkin-customer-phone"
-                    className="block text-base font-bold text-text-primary"
-                  >
-                    Phone number (optional)
+                <div>
+                  <label className="block text-xs font-semibold text-text-secondary mb-1">
+                    Phone Number (Optional)
                   </label>
                   <input
-                    id="walkin-customer-phone"
                     type="tel"
-                    maxLength={120}
                     value={walkInPhone}
                     onChange={(e) => setWalkInPhone(e.target.value)}
-                    placeholder="e.g. 0772 123 456"
-                    className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-app-base border border-border-subtle text-base text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-lime"
+                    placeholder="0772 123 456"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-surface-raised border border-border-subtle focus:border-primary-lime text-sm text-text-primary outline-none"
                   />
                 </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                {blockFormError && (
+                  <p className="text-xs font-semibold text-red-500">{blockFormError}</p>
+                )}
+                <div className="flex items-center gap-2 pt-1">
                   <button
                     type="submit"
                     disabled={savingSlotAction}
-                    className="min-h-[48px] px-4 py-3 rounded-xl bg-primary-lime hover:bg-[#96E600] text-accent-text text-base font-extrabold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] disabled:opacity-50"
+                    className="flex-1 min-h-[46px] rounded-xl bg-primary-lime hover:bg-[#9BE900] text-[#0A1006] text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   >
-                    {savingSlotAction ? (
-                      <Loader2 size={20} className="animate-spin" />
-                    ) : (
-                      <span>Save booking</span>
-                    )}
+                    {savingSlotAction && <Loader2 size={15} className="animate-spin" />}
+                    <span>Save Walk-In</span>
                   </button>
-
                   <button
                     type="button"
-                    disabled={savingSlotAction}
                     onClick={() => setBlockStep("choose")}
-                    className="min-h-[48px] px-4 py-3 rounded-xl bg-surface-raised border border-border-subtle text-text-primary text-base font-bold flex items-center justify-center cursor-pointer active:scale-[0.98]"
+                    className="min-h-[46px] px-4 rounded-xl bg-surface-raised border border-border-subtle text-xs font-bold text-text-secondary cursor-pointer"
                   >
-                    Go back
+                    Back
                   </button>
                 </div>
               </form>
             )}
 
             {blockStep === "maintenance" && (
-              <form onSubmit={handleSaveMaintenance} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="maintenance-note"
-                    className="block text-base font-bold text-text-primary"
-                  >
-                    Short note (optional)
+              <form onSubmit={handleSaveMaintenance} className="space-y-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-text-secondary mb-1">
+                    Note (Optional)
                   </label>
                   <input
-                    id="maintenance-note"
                     type="text"
-                    maxLength={120}
                     value={maintenanceNote}
                     onChange={(e) => setMaintenanceNote(e.target.value)}
-                    placeholder="e.g. Fixing lights or cutting grass"
-                    className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-app-base border border-border-subtle text-base text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-lime"
+                    placeholder="e.g. Floodlight service or turf brushing"
+                    autoFocus
+                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-surface-raised border border-border-subtle focus:border-primary-lime text-sm text-text-primary outline-none"
                   />
                 </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div className="flex items-center gap-2 pt-1">
                   <button
                     type="submit"
                     disabled={savingSlotAction}
-                    className="min-h-[48px] px-4 py-3 rounded-xl bg-[#EF4444] hover:bg-[#DC2626] text-white text-base font-extrabold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] disabled:opacity-50"
+                    className="flex-1 min-h-[46px] rounded-xl bg-amber-500 hover:bg-amber-600 text-black text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     {savingSlotAction ? (
-                      <Loader2 size={20} className="animate-spin" />
+                      <Loader2 size={15} className="animate-spin" />
                     ) : (
-                      <span>Close slot</span>
+                      <Ban size={15} />
                     )}
+                    <span>Close Slot</span>
                   </button>
-
                   <button
                     type="button"
-                    disabled={savingSlotAction}
                     onClick={() => setBlockStep("choose")}
-                    className="min-h-[48px] px-4 py-3 rounded-xl bg-surface-raised border border-border-subtle text-text-primary text-base font-bold flex items-center justify-center cursor-pointer active:scale-[0.98]"
+                    className="min-h-[46px] px-4 rounded-xl bg-surface-raised border border-border-subtle text-xs font-bold text-text-secondary cursor-pointer"
                   >
-                    Go back
+                    Back
                   </button>
                 </div>
               </form>
@@ -1790,175 +2502,68 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
         </div>
       )}
 
-      {/* Reopen Blocked Slot Confirmation Sheet */}
+      {/* Reopen Blocked Slot Confirmation */}
       {unblockTarget && (
         <div
-          className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
-          onClick={() => {
-            if (!savingSlotAction) setUnblockTarget(null);
-          }}
+          role="dialog"
+          aria-modal="true"
+          onClick={() => !savingSlotAction && setUnblockTarget(null)}
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
         >
           <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="unblock-sheet-title"
-            className="w-full max-w-md rounded-2xl bg-surface-card border border-border-subtle p-5 space-y-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
+            className="max-w-sm w-full rounded-2xl bg-surface-card border border-border-subtle p-5 space-y-4 shadow-2xl"
           >
-            <div className="space-y-2">
-              <h3
-                id="unblock-sheet-title"
-                className="text-xl font-extrabold text-text-primary"
-              >
-                Open this slot for players again?
+            <div className="space-y-1">
+              <h3 className="font-display text-base font-extrabold text-text-primary">
+                Reopen {formatHourRange24(unblockTarget.hour)}?
               </h3>
-              <p className="text-base text-text-secondary tabular-nums">
-                {formatSlotRange12(unblockTarget.hour)}
+              <p className="text-xs text-text-secondary leading-relaxed">
+                Currently marked: <span className="font-semibold text-text-primary">{unblockTarget.summary}</span>. Reopening allows players to book this slot online again.
               </p>
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 disabled={savingSlotAction}
                 onClick={handleConfirmReopenSlot}
-                className="min-h-[48px] px-4 py-3 rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-white text-base font-extrabold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] disabled:opacity-50"
+                className="flex-1 min-h-[44px] rounded-xl bg-primary-lime hover:bg-[#9BE900] text-[#0A1006] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 {savingSlotAction ? (
-                  <Loader2 size={20} className="animate-spin" />
+                  <Loader2 size={14} className="animate-spin" />
                 ) : (
-                  <span>Yes, open slot</span>
+                  <Unlock size={14} />
                 )}
+                <span>Reopen Slot</span>
               </button>
-
               <button
                 type="button"
                 disabled={savingSlotAction}
                 onClick={() => setUnblockTarget(null)}
-                className="min-h-[48px] px-4 py-3 rounded-xl bg-surface-raised border border-border-subtle text-text-primary text-base font-bold flex items-center justify-center cursor-pointer active:scale-[0.98]"
+                className="min-h-[44px] px-4 rounded-xl bg-surface-raised border border-border-subtle text-xs font-bold text-text-secondary cursor-pointer"
               >
-                Go back
+                Cancel
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Simple Decline Confirmation Sheet */}
-      {declineTarget && (
-        <div
-          className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
-          onClick={() => {
-            if (!processingId) setDeclineTarget(null);
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="decline-sheet-title"
-            className="w-full max-w-md rounded-2xl bg-surface-card border border-border-subtle p-5 space-y-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="space-y-2">
-              <h3
-                id="decline-sheet-title"
-                className="text-xl font-extrabold text-text-primary"
-              >
-                Cancel this booking? The player will be told.
-              </h3>
-              <p className="text-base text-text-secondary">
-                {declineTarget.userName || (declineTarget as any).playerName || "Customer"} ·{" "}
-                {declineTarget.time}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                disabled={processingId === declineTarget.id}
-                onClick={handleConfirmDecline}
-                className="min-h-[48px] px-4 py-3 rounded-xl bg-[#EF4444] hover:bg-[#DC2626] text-white text-base font-extrabold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] disabled:opacity-50"
-              >
-                {processingId === declineTarget.id ? (
-                  <Loader2 size={20} className="animate-spin" />
-                ) : (
-                  <span>Yes, cancel</span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                disabled={processingId === declineTarget.id}
-                onClick={() => setDeclineTarget(null)}
-                className="min-h-[48px] px-4 py-3 rounded-xl bg-surface-raised border border-border-subtle text-text-primary text-base font-bold flex items-center justify-center cursor-pointer active:scale-[0.98]"
-              >
-                Go back
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Payment Proof Image Modal (same pattern as BookingManager) */}
-      {proofPreviewUrl && (
-        <div
-          className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs"
-          onClick={() => setProofPreviewUrl(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Payment proof"
-            className="relative max-w-xl w-full bg-surface-card rounded-2xl border border-border-subtle p-4 shadow-2xl space-y-3"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-2 pb-2 border-b border-border-subtle">
-              <span className="text-base font-extrabold text-text-primary">
-                Payment proof
-              </span>
-              <button
-                type="button"
-                onClick={() => setProofPreviewUrl(null)}
-                aria-label="Close payment proof"
-                className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-text-secondary hover:text-text-primary bg-surface-raised cursor-pointer"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="max-h-[75vh] overflow-auto rounded-xl bg-app-base flex items-center justify-center min-h-[200px] p-2">
-              {proofLoadFailed ? (
-                <p className="text-base text-text-secondary text-center p-4">
-                  Could not open this image. Please ask the player to resend it.
-                </p>
-              ) : (
-                <img
-                  src={proofPreviewUrl}
-                  alt="Payment proof"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-auto object-contain rounded-lg"
-                  onError={() => setProofLoadFailed(true)}
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
+      {/* Gate QR Check-In Modal */}
       <GateCheckInModal
-        isOpen={showGateCheckIn}
-        onClose={() => setShowGateCheckIn(false)}
+        isOpen={isGateCheckInOpen}
+        onClose={() => setIsGateCheckInOpen(false)}
         bookings={bookings}
         ownerId={ownerId}
-        onCheckedIn={(checkedBooking) => {
+        onCheckedIn={(b) => {
           setToast({
             type: "success",
-            message: `${checkedBooking.userName || checkedBooking.playerName || "Player"} checked in for ${
-              checkedBooking.timeSlot || checkedBooking.time || "their slot"
-            }.`,
+            message: `${b.userName || "Player"} checked in at the gate.`,
           });
         }}
       />
     </div>
   );
 };
+
+export const OwnerOperationsDesk = OwnerToday;

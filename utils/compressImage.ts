@@ -1,6 +1,6 @@
 /**
  * Image compression utility for Pitchly.
- * Downscales and compresses images client-side before upload to Firebase Storage,
+ * Downscales and compresses images client-side before upload,
  * ensuring fast transfers on mobile networks and preventing oversized payloads.
  */
 
@@ -25,8 +25,11 @@ export async function compressImage(
   file: File,
   opts: CompressImageOptions = {}
 ): Promise<Blob> {
-  if (!file || !file.type || !file.type.startsWith('image/')) {
-    throw new Error('This photo format is not supported. Please choose a JPG or PNG.');
+  const mime = (file?.type || '').trim().toLowerCase();
+  const hasAllowedMime = mime ? ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(mime) : false;
+  const hasAllowedExt = !mime && Boolean(file?.name && /\.(jpe?g|png|webp)$/i.test(file.name));
+  if (!file || (!hasAllowedMime && !hasAllowedExt)) {
+    throw new Error('Unsupported file type. Please upload a JPG, PNG, or WEBP image.');
   }
 
   const maxDimension = opts.maxDimension ?? DEFAULT_MAX_DIMENSION;
@@ -59,7 +62,7 @@ export async function compressImage(
         naturalHeight = img.naturalHeight || img.height;
         source = img;
       } catch {
-        throw new Error('This photo format is not supported. Please choose a JPG or PNG.');
+        throw new Error('This photo format is not supported. Please upload a JPG, PNG, or WEBP image.');
       }
     }
   } else {
@@ -69,7 +72,7 @@ export async function compressImage(
       naturalHeight = img.naturalHeight || img.height;
       source = img;
     } catch {
-      throw new Error('This photo format is not supported. Please choose a JPG or PNG.');
+      throw new Error('This photo format is not supported. Please upload a JPG, PNG, or WEBP image.');
     }
   }
 
@@ -77,7 +80,7 @@ export async function compressImage(
     if ('close' in source && typeof (source as ImageBitmap).close === 'function') {
       (source as ImageBitmap).close();
     }
-    throw new Error('This photo format is not supported. Please choose a JPG or PNG.');
+    throw new Error('This photo format is not supported. Please upload a JPG, PNG, or WEBP image.');
   }
 
   // 2. Proportional downscaling

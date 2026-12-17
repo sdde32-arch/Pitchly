@@ -1048,7 +1048,7 @@ export const BookingConfirmation: React.FC = () => {
                   <div>
                     <label className="text-xs font-bold text-text-primary block mb-1">Upload Receipt Screenshot</label>
                     <label className="block cursor-pointer">
-                      <input type="file" className="hidden" accept="image/*" onChange={handleUpgradeProofUpload} disabled={upgradeUploadingProof} />
+                      <input type="file" className="hidden" accept="image/jpeg,image/png,image/webp" onChange={handleUpgradeProofUpload} disabled={upgradeUploadingProof} />
                       <div className="w-full h-20 rounded-xl border border-dashed border-border-prominent hover:border-primary-lime flex items-center justify-center gap-2 text-xs text-text-secondary bg-surface-raised px-4">
                         {upgradeUploadingProof ? (
                           <div className="flex flex-col items-center gap-1 w-full max-w-xs">

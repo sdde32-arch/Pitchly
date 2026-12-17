@@ -17,6 +17,8 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_AUTH_EMULATOR_PORT?: string
   readonly VITE_FIREBASE_STORAGE_EMULATOR_PORT?: string
   readonly VITE_GOOGLE_MAPS_API_KEY?: string
+  readonly VITE_CLOUDINARY_CLOUD_NAME?: string
+  readonly VITE_CLOUDINARY_UPLOAD_PRESET?: string
 }
 
 interface ImportMeta {

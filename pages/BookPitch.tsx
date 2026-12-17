@@ -517,12 +517,9 @@ export const BookPitch: React.FC = () => {
   const handleProofUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setErrorMsg("Please upload an image file (JPG, PNG).");
-      return;
-    }
     if (file.size > 10 * 1024 * 1024) {
       setErrorMsg("File size must be less than 10MB.");
+      e.target.value = "";
       return;
     }
     try {
@@ -1835,7 +1832,7 @@ export const BookPitch: React.FC = () => {
                           Upload screenshot of the confirmation SMS or payment receipt to guarantee instant slot verification.
                         </p>
                         <label className="block">
-                          <input type="file" className="hidden" accept="image/*" onChange={handleProofUpload} disabled={uploadingProof} />
+                          <input type="file" className="hidden" accept="image/jpeg,image/png,image/webp" onChange={handleProofUpload} disabled={uploadingProof} />
                           <div className="w-full h-28 rounded-xl border-2 border-dashed border-border-prominent hover:border-primary-lime hover:bg-primary-lime/5 transition-all flex flex-col items-center justify-center gap-2 cursor-pointer relative overflow-hidden group">
                             {uploadingProof ? (
                               <div className="flex flex-col items-center gap-1.5 text-primary-lime w-full px-6">
