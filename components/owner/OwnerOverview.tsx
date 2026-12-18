@@ -219,7 +219,7 @@ export const OwnerOverview: React.FC = () => {
               </h1>
 
               <p className="text-sm sm:text-base text-text-secondary leading-relaxed">
-                List your pitch so players can find it, book a time, and pay a deposit. Players pay your Mobile Money number directly. You review their proof and confirm bookings from your Today board.
+                List your pitch so players can find it, book a time, and pay a deposit. Players pay your Mobile Money number directly. You review their proof and confirm bookings from your Operations Desk.
               </p>
             </div>
 

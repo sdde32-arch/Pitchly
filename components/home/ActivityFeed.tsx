@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
+import { TAB_SPRING } from "../../utils/motion";
 import {
   communityActivityService,
   INITIAL_COMMUNITY_ACTIVITIES,
@@ -381,33 +382,49 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
         {/* 2. Filter Tabs & Search Bar */}
         <div className="pt-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
           {/* Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+          <div className="inline-flex items-center gap-1 p-1 rounded-2xl tab-track-premium overflow-x-auto no-scrollbar max-w-full">
             <button
               id="filter-tab-all"
               type="button"
               onClick={() => setActiveTab("all")}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              className={`relative px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
                 activeTab === "all"
-                  ? "bg-primary-lime text-accent-text font-black shadow-xs"
-                  : "bg-surface-raised hover:bg-surface-card text-text-secondary hover:text-text-primary border border-border-subtle"
+                  ? "text-accent-text font-black"
+                  : "text-text-secondary hover:text-text-primary"
               }`}
             >
-              All Activity
+              {activeTab === "all" && (
+                <motion.span
+                  layoutId="activity-feed-tab-pill"
+                  transition={TAB_SPRING}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-xl bg-primary-lime tab-active-lime-shadow pointer-events-none"
+                />
+              )}
+              <span className="relative z-10">All Activity</span>
             </button>
 
             <button
               id="filter-tab-match-results"
               type="button"
               onClick={() => setActiveTab("match_results")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
                 activeTab === "match_results"
-                  ? "bg-primary-lime text-accent-text font-black shadow-xs"
-                  : "bg-surface-raised hover:bg-surface-card text-text-secondary hover:text-text-primary border border-border-subtle"
+                  ? "text-accent-text font-black"
+                  : "text-text-secondary hover:text-text-primary"
               }`}
             >
-              <span>⚽ Match Results</span>
+              {activeTab === "match_results" && (
+                <motion.span
+                  layoutId="activity-feed-tab-pill"
+                  transition={TAB_SPRING}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-xl bg-primary-lime tab-active-lime-shadow pointer-events-none"
+                />
+              )}
+              <span className="relative z-10">⚽ Match Results</span>
               <span
-                className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+                className={`relative z-10 text-[10px] px-1.5 py-0.2 rounded-full font-black tabular-nums ${
                   activeTab === "match_results"
                     ? "bg-black/20 text-accent-text"
                     : "bg-surface-card text-text-tertiary"
@@ -425,15 +442,23 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
               id="filter-tab-upcoming-bookings"
               type="button"
               onClick={() => setActiveTab("upcoming_bookings")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
                 activeTab === "upcoming_bookings"
-                  ? "bg-primary-lime text-accent-text font-black shadow-xs"
-                  : "bg-surface-raised hover:bg-surface-card text-text-secondary hover:text-text-primary border border-border-subtle"
+                  ? "text-accent-text font-black"
+                  : "text-text-secondary hover:text-text-primary"
               }`}
             >
-              <span>📅 Upcoming Turf Bookings</span>
+              {activeTab === "upcoming_bookings" && (
+                <motion.span
+                  layoutId="activity-feed-tab-pill"
+                  transition={TAB_SPRING}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-xl bg-primary-lime tab-active-lime-shadow pointer-events-none"
+                />
+              )}
+              <span className="relative z-10">📅 Upcoming Turf Bookings</span>
               <span
-                className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+                className={`relative z-10 text-[10px] px-1.5 py-0.2 rounded-full font-black tabular-nums ${
                   activeTab === "upcoming_bookings"
                     ? "bg-black/20 text-accent-text"
                     : "bg-surface-card text-text-tertiary"
@@ -447,15 +472,23 @@ export const ActivityFeed: React.FC<ActivityFeedProps> = ({
               id="filter-tab-team-updates"
               type="button"
               onClick={() => setActiveTab("team_updates")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
                 activeTab === "team_updates"
-                  ? "bg-primary-lime text-accent-text font-black shadow-xs"
-                  : "bg-surface-raised hover:bg-surface-card text-text-secondary hover:text-text-primary border border-border-subtle"
+                  ? "text-accent-text font-black"
+                  : "text-text-secondary hover:text-text-primary"
               }`}
             >
-              <span>🛡️ Team Updates</span>
+              {activeTab === "team_updates" && (
+                <motion.span
+                  layoutId="activity-feed-tab-pill"
+                  transition={TAB_SPRING}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-xl bg-primary-lime tab-active-lime-shadow pointer-events-none"
+                />
+              )}
+              <span className="relative z-10">🛡️ Team Updates</span>
               <span
-                className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+                className={`relative z-10 text-[10px] px-1.5 py-0.2 rounded-full font-black tabular-nums ${
                   activeTab === "team_updates"
                     ? "bg-black/20 text-accent-text"
                     : "bg-surface-card text-text-tertiary"

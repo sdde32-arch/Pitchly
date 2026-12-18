@@ -23,12 +23,15 @@ import {
   Award,
   Layers,
   ArrowUpRight,
-  Loader2
+  AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 import { Pitch } from '../../types/firebase';
 import { pitchService } from '../../services/pitchService';
 import { bookingService } from '../../services/bookingService';
 import { useUser } from '../../context/UserContext';
+import { motion } from 'motion/react';
+import { TAB_SPRING } from '../../utils/motion';
 import { getCollectedAmount } from '../../utils/revenue';
 
 interface OwnerAnalyticsDashboardProps {
@@ -47,15 +50,24 @@ export const OwnerAnalyticsDashboard: React.FC<OwnerAnalyticsDashboardProps> = (
   const { user, userProfile } = useUser();
   const [fetchedPitches, setFetchedPitches] = useState<Pitch[]>([]);
   const [fetchedBookings, setFetchedBookings] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(!propPitches || !propBookings);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
-    if (propPitches && propBookings) return;
+    if (propPitches && propBookings) {
+      setLoading(false);
+      return;
+    }
     const loadData = async () => {
       const uId = userProfile?.id || user?.uid;
-      if (!uId) return;
+      if (!uId) {
+        setLoading(false);
+        return;
+      }
       try {
         setLoading(true);
+        setLoadError(null);
         const [pList, bList] = await Promise.all([
           pitchService.listByOwner(uId),
           bookingService.listByOwner(uId),
@@ -64,12 +76,13 @@ export const OwnerAnalyticsDashboard: React.FC<OwnerAnalyticsDashboardProps> = (
         setFetchedBookings(bList);
       } catch (err) {
         console.warn('Could not load owner analytics data:', err);
+        setLoadError('Could not load analytics data. Check your connection and try again.');
       } finally {
         setLoading(false);
       }
     };
     loadData();
-  }, [user, userProfile, propPitches, propBookings]);
+  }, [user, userProfile, propPitches, propBookings, retryKey]);
 
   const pitches = propPitches || fetchedPitches;
   const bookings = propBookings || fetchedBookings;
@@ -248,16 +261,16 @@ export const OwnerAnalyticsDashboard: React.FC<OwnerAnalyticsDashboardProps> = (
     };
   }, [monthlyRevenueData]);
 
-  // Custom Dark Tooltip for Peak Hours
+  // Theme-aware Tooltip for Peak Hours
   const CustomHourlyTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
       const data = payload[0].payload;
       return (
-        <div className="bg-[#18181B] border border-[#27272A] rounded-xl p-3 shadow-2xl text-xs space-y-1.5 min-w-[170px]">
-          <div className="flex items-center justify-between gap-3 border-b border-[#27272A] pb-1.5">
-            <span className="font-extrabold text-white flex items-center gap-1.5">
+        <div className="bg-surface-card border border-border-prominent rounded-xl p-3 shadow-xl text-xs space-y-1.5 min-w-[175px]">
+          <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-1.5">
+            <span className="font-extrabold text-text-primary flex items-center gap-1.5 tabular-nums">
               <Clock size={13} className="text-[#38BDF8]" />
-              {label} - {String(parseInt(label.split(':')[0], 10) + 1).padStart(2, '0')}:00
+              {label} – {String(parseInt(label.split(':')[0], 10) + 1).padStart(2, '0')}:00
             </span>
             <span
               className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
@@ -265,19 +278,19 @@ export const OwnerAnalyticsDashboard: React.FC<OwnerAnalyticsDashboardProps> = (
                   ? 'bg-primary-lime/20 text-primary-lime border border-primary-lime/40'
                   : data.isSemiPeak
                   ? 'bg-[#38BDF8]/20 text-[#38BDF8] border border-[#38BDF8]/40'
-                  : 'bg-zinc-800 text-zinc-400'
+                  : 'bg-surface-raised text-text-secondary'
               }`}
             >
               {data.status}
             </span>
           </div>
-          <div className="flex items-center justify-between text-zinc-300">
+          <div className="flex items-center justify-between text-text-secondary">
             <span>Matches Booked:</span>
-            <span className="font-mono font-bold text-white">{data.bookings} matches</span>
+            <span className="font-mono font-bold text-text-primary tabular-nums">{data.bookings} matches</span>
           </div>
-          <div className="flex items-center justify-between text-zinc-300">
-            <span>Est. Revenue:</span>
-            <span className="font-mono font-bold text-primary-lime">
+          <div className="flex items-center justify-between text-text-secondary">
+            <span>Collected Revenue:</span>
+            <span className="font-mono font-bold text-primary-lime tabular-nums">
               UGX {(data.revenue).toLocaleString()}
             </span>
           </div>
@@ -287,34 +300,34 @@ export const OwnerAnalyticsDashboard: React.FC<OwnerAnalyticsDashboardProps> = (
     return null;
   };
 
-  // Custom Dark Tooltip for Revenue
+  // Theme-aware Tooltip for Revenue
   const CustomRevenueTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
       const data = payload[0].payload;
       return (
-        <div className="bg-[#18181B] border border-[#27272A] rounded-xl p-3 shadow-2xl text-xs space-y-1.5 min-w-[180px]">
-          <div className="border-b border-[#27272A] pb-1.5 flex items-center justify-between">
-            <span className="font-extrabold text-white flex items-center gap-1.5">
+        <div className="bg-surface-card border border-border-prominent rounded-xl p-3 shadow-xl text-xs space-y-1.5 min-w-[185px]">
+          <div className="border-b border-border-subtle pb-1.5 flex items-center justify-between gap-2">
+            <span className="font-extrabold text-text-primary flex items-center gap-1.5">
               <Calendar size={13} className="text-primary-lime" />
               {label}
             </span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 font-bold border border-emerald-500/20">
-              Verified Ledger
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-status-success-tint text-status-success font-bold border border-status-success/25">
+              Direct Ledger
             </span>
           </div>
-          <div className="flex items-center justify-between text-zinc-300">
-            <span>Gross Revenue:</span>
-            <span className="font-mono font-extrabold text-primary-lime text-sm">
+          <div className="flex items-center justify-between text-text-secondary">
+            <span>Collected Revenue:</span>
+            <span className="font-mono font-extrabold text-primary-lime text-sm tabular-nums">
               UGX {data.revenue.toLocaleString()}
             </span>
           </div>
-          <div className="flex items-center justify-between text-zinc-300">
-            <span>Completed Matches:</span>
-            <span className="font-mono font-bold text-white">{data.matches} matches</span>
+          <div className="flex items-center justify-between text-text-secondary">
+            <span>Booked Matches:</span>
+            <span className="font-mono font-bold text-text-primary tabular-nums">{data.matches} matches</span>
           </div>
-          <div className="flex items-center justify-between text-zinc-400 text-[11px] pt-0.5">
+          <div className="flex items-center justify-between text-text-tertiary text-[11px] pt-0.5">
             <span>Avg / Match:</span>
-            <span className="font-mono text-zinc-200">
+            <span className="font-mono text-text-primary tabular-nums">
               UGX {data.matches > 0 ? Math.round(data.revenue / data.matches).toLocaleString() : '0'}
             </span>
           </div>
@@ -324,26 +337,51 @@ export const OwnerAnalyticsDashboard: React.FC<OwnerAnalyticsDashboardProps> = (
     return null;
   };
 
+  if (loading) {
+    return (
+      <div className="space-y-4 w-full">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="h-24 rounded-2xl bg-surface-card border border-border-subtle animate-pulse" />
+          <div className="h-24 rounded-2xl bg-surface-card border border-border-subtle animate-pulse" />
+          <div className="h-24 rounded-2xl bg-surface-card border border-border-subtle animate-pulse" />
+          <div className="h-24 rounded-2xl bg-surface-card border border-border-subtle animate-pulse" />
+        </div>
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+          <div className="h-80 rounded-2xl bg-surface-card border border-border-subtle animate-pulse" />
+          <div className="h-80 rounded-2xl bg-surface-card border border-border-subtle animate-pulse" />
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="bg-surface-card border border-status-error/40 rounded-2xl p-6 text-center space-y-3">
+        <AlertCircle size={28} className="mx-auto text-status-error" />
+        <p className="text-sm font-bold text-text-primary">{loadError}</p>
+        <button
+          type="button"
+          onClick={() => setRetryKey((k) => k + 1)}
+          className="min-h-[44px] px-4 py-2 rounded-xl bg-cta-bg hover:bg-cta-bg-hover text-cta-text text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer"
+        >
+          <RefreshCw size={14} />
+          <span>Retry</span>
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div id="owner-analytics-dashboard" className="space-y-6 w-full font-sans">
-      {/* Visual Analytics Header & Filter Bar */}
+      {/* Analytics Header & Filter Bar */}
       <div className="bg-surface-card rounded-2xl p-4 sm:p-5 border border-border-subtle shadow-xs space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-primary-lime/15 text-primary-lime border border-primary-lime/30 flex items-center gap-1">
-                <Sparkles size={11} />
-                Visual Telemetry Dashboard
-              </span>
-              <span className="text-[11px] text-text-secondary font-medium">
-                Recharts Analytics Engine
-              </span>
-            </div>
-            <h2 className="text-lg sm:text-xl font-extrabold text-text-primary tracking-tight">
+          <div className="space-y-0.5">
+            <h2 className="text-base sm:text-lg font-extrabold text-text-primary tracking-tight">
               Facility Demand &amp; Revenue Trends
             </h2>
             <p className="text-xs text-text-secondary">
-              Hourly occupancy curves and gross monthly revenue trends across your sports facilities.
+              Hourly occupancy distribution and monthly direct revenue across your pitches.
             </p>
           </div>
 
@@ -369,92 +407,107 @@ export const OwnerAnalyticsDashboard: React.FC<OwnerAnalyticsDashboardProps> = (
             )}
 
             {/* Time Range Filter */}
-            <div className="flex items-center bg-surface-raised border border-border-subtle rounded-xl p-0.5">
-              {(['30D', '90D', 'ALL'] as const).map((r) => (
-                <button
-                  key={r}
-                  onClick={() => setTimeRange(r)}
-                  className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
-                    timeRange === r
-                      ? 'bg-primary-lime text-accent-text font-black shadow-xs'
-                      : 'text-text-secondary hover:text-text-primary'
-                  }`}
-                >
-                  {r === '30D' ? '30 Days' : r === '90D' ? '90 Days' : 'All Time'}
-                </button>
-              ))}
+            <div className="flex items-center rounded-xl p-1 tab-track-premium">
+              {(['30D', '90D', 'ALL'] as const).map((r) => {
+                const isSelected = timeRange === r;
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => setTimeRange(r)}
+                    className={`relative px-2.5 py-1 text-[11px] font-bold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                      isSelected
+                        ? 'text-accent-text font-black'
+                        : 'text-text-secondary hover:text-text-primary'
+                    }`}
+                  >
+                    {isSelected && (
+                      <motion.span
+                        layoutId="owner-analytics-range"
+                        transition={TAB_SPRING}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-lg bg-primary-lime tab-active-lime-shadow pointer-events-none"
+                      />
+                    )}
+                    <span className="relative z-10">
+                      {r === '30D' ? '30 Days' : r === '90D' ? '90 Days' : 'All Time'}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
             {/* View Mode Toggle */}
-            <div className="flex items-center bg-surface-raised border border-border-subtle rounded-xl p-0.5">
-              <button
-                onClick={() => setActiveTab('both')}
-                className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
-                  activeTab === 'both'
-                    ? 'bg-text-primary text-app-base font-black'
-                    : 'text-text-secondary hover:text-text-primary'
-                }`}
-              >
-                Both Charts
-              </button>
-              <button
-                onClick={() => setActiveTab('hours')}
-                className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
-                  activeTab === 'hours'
-                    ? 'bg-text-primary text-app-base font-black'
-                    : 'text-text-secondary hover:text-text-primary'
-                }`}
-              >
-                Peak Hours
-              </button>
-              <button
-                onClick={() => setActiveTab('revenue')}
-                className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
-                  activeTab === 'revenue'
-                    ? 'bg-text-primary text-app-base font-black'
-                    : 'text-text-secondary hover:text-text-primary'
-                }`}
-              >
-                Revenue
-              </button>
+            <div className="flex items-center rounded-xl p-1 tab-track-premium">
+              {(
+                [
+                  { id: 'both', label: 'Both Charts' },
+                  { id: 'hours', label: 'Peak Hours' },
+                  { id: 'revenue', label: 'Revenue' },
+                ] as const
+              ).map((tab) => {
+                const isSelected = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`relative px-2.5 py-1 text-[11px] font-bold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                      isSelected
+                        ? 'text-text-primary font-black'
+                        : 'text-text-secondary hover:text-text-primary'
+                    }`}
+                  >
+                    {isSelected && (
+                      <motion.span
+                        layoutId="owner-analytics-view"
+                        transition={TAB_SPRING}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-lg bg-surface-card tab-active-shadow pointer-events-none"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
 
         {/* Top Analytics KPI Bar */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 pt-1 border-t border-border-subtle/80">
-          <div className="p-3 rounded-xl bg-surface-raised/60 border border-border-subtle">
+          <div className="p-3 rounded-xl bg-surface-raised/60 border border-border-subtle card-premium-hover">
             <div className="flex items-center justify-between text-text-tertiary mb-1">
               <span className="text-[11px] font-semibold">Peak Demand Window</span>
               <Flame size={14} className="text-amber-400" />
             </div>
-            <div className="text-base sm:text-lg font-black text-text-primary tracking-tight font-display">
+            <div className="text-base sm:text-lg font-black text-text-primary tracking-tight font-display tabular-nums">
               {relevantBookings.length > 0 ? '18:00 – 21:00' : '—'}
             </div>
-            <p className="text-[10px] text-text-secondary mt-0.5">
+            <p className="text-[10px] text-text-secondary mt-0.5 tabular-nums">
               {peakInsights.primePercentage}% of total match bookings
             </p>
           </div>
 
-          <div className="p-3 rounded-xl bg-surface-raised/60 border border-border-subtle">
+          <div className="p-3 rounded-xl bg-surface-raised/60 border border-border-subtle card-premium-hover">
             <div className="flex items-center justify-between text-text-tertiary mb-1">
               <span className="text-[11px] font-semibold">Busiest Hour</span>
               <Clock size={14} className="text-[#38BDF8]" />
             </div>
-            <div className="text-base sm:text-lg font-black text-text-primary tracking-tight font-display">
+            <div className="text-base sm:text-lg font-black text-text-primary tracking-tight font-display tabular-nums">
               {relevantBookings.length > 0 ? `${peakInsights.busiestHour} Slot` : '—'}
             </div>
-            <p className="text-[10px] text-text-secondary mt-0.5">
+            <p className="text-[10px] text-text-secondary mt-0.5 tabular-nums">
               {peakInsights.busiestCount} bookings logged
             </p>
           </div>
 
-          <div className="p-3 rounded-xl bg-surface-raised/60 border border-border-subtle">
+          <div className="p-3 rounded-xl bg-surface-raised/60 border border-border-subtle card-premium-hover">
             <div className="flex items-center justify-between text-text-tertiary mb-1">
               <span className="text-[11px] font-semibold">MoM Growth</span>
-              <TrendingUp size={14} className="text-emerald-400" />
+              <TrendingUp size={14} className="text-emerald-500" />
             </div>
-            <div className="text-base sm:text-lg font-black text-emerald-400 tracking-tight font-display flex items-center gap-1">
+            <div className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 tracking-tight font-display flex items-center gap-1 tabular-nums">
               {revenueMetrics.momGrowth >= 0 ? `+${revenueMetrics.momGrowth}%` : `${revenueMetrics.momGrowth}%`}
               <ArrowUpRight size={15} />
             </div>
@@ -463,15 +516,15 @@ export const OwnerAnalyticsDashboard: React.FC<OwnerAnalyticsDashboardProps> = (
             </p>
           </div>
 
-          <div className="p-3 rounded-xl bg-surface-raised/60 border border-border-subtle">
+          <div className="p-3 rounded-xl bg-surface-raised/60 border border-border-subtle card-premium-hover">
             <div className="flex items-center justify-between text-text-tertiary mb-1">
-              <span className="text-[11px] font-semibold">6-Month Gross</span>
+              <span className="text-[11px] font-semibold">6-Month Collected</span>
               <DollarSign size={14} className="text-primary-lime" />
             </div>
-            <div className="text-base sm:text-lg font-black text-primary-lime tracking-tight font-display">
+            <div className="text-base sm:text-lg font-black text-primary-lime tracking-tight font-display tabular-nums">
               UGX {(revenueMetrics.totalRevenue / 1000000).toFixed(1)}M
             </div>
-            <p className="text-[10px] text-text-secondary mt-0.5">
+            <p className="text-[10px] text-text-secondary mt-0.5 tabular-nums">
               Avg UGX {(revenueMetrics.avgMonthly / 1000).toFixed(0)}k/mo
             </p>
           </div>
@@ -636,15 +689,16 @@ export const OwnerAnalyticsDashboard: React.FC<OwnerAnalyticsDashboardProps> = (
               </ResponsiveContainer>
             </div>
 
-            {/* Smart Insight Note below Revenue Chart */}
+            {/* Insight Note below Revenue Chart */}
             <div className="p-3 rounded-xl bg-surface-raised border border-border-subtle flex items-start gap-2.5 text-xs text-text-secondary">
               <Award size={15} className="text-primary-lime shrink-0 mt-0.5" />
               <div className="space-y-0.5">
                 <span className="font-bold text-text-primary">
-                  Best Revenue Milestone: {revenueMetrics.bestMonth.name}
+                  Best Revenue Month: {revenueMetrics.bestMonth.name}
                 </span>
                 <p className="text-[11px] leading-relaxed">
-                  Generated <strong>{revenueMetrics.bestMonth.formattedRev}</strong> across {revenueMetrics.bestMonth.matches} completed matches. Automatic payouts are dispatched via MTN MoMo and Airtel Money directly to your verified wallet.
+                  Collected <strong className="tabular-nums">{revenueMetrics.bestMonth.formattedRev}</strong> across{' '}
+                  <span className="tabular-nums">{revenueMetrics.bestMonth.matches}</span> confirmed matches via direct MTN MoMo, Airtel Money, and venue cash payments.
                 </p>
               </div>
             </div>

@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { FEATURES } from "../../config/features";
 import { useChatUnread } from "../../context/ChatUnreadContext";
+import { motion } from "motion/react";
+import { NAV_SPRING } from "../../utils/motion";
 
 export interface MobileNavItem {
   id: string;
@@ -92,7 +94,7 @@ const PLAYER_MOBILE_TABS: MobileNavItem[] = [
 const OWNER_MOBILE_TABS: MobileNavItem[] = [
   {
     id: "owner-overview",
-    label: "Today",
+    label: "Desk",
     path: "/owner",
     search: "tab=Today",
     icon: LayoutDashboard,
@@ -102,7 +104,7 @@ const OWNER_MOBILE_TABS: MobileNavItem[] = [
     label: "Facilities",
     path: "/owner/pitches",
     icon: Building2,
-    matchPaths: ["/owner/pitches"],
+    matchPaths: ["/owner/pitches", "/owner/add-pitch", "/owner/edit-pitch"],
   },
   {
     id: "owner-bookings",
@@ -131,10 +133,18 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   onCloseOwnerMore,
 }) => {
   const { unreadCount } = useChatUnread();
+  const currentOwnerTab = pathname === "/owner" ? new URLSearchParams(search).get("tab") : null;
+  const isMoreRouteActive =
+    isOwner &&
+    (pathname === "/owner-profile" ||
+      (pathname === "/owner" &&
+        Boolean(currentOwnerTab) &&
+        !["Today", "Desk", "Bookings", "Finances"].includes(currentOwnerTab || "")));
+
   const isTabActive = (item: MobileNavItem): boolean => {
     if (item.search) {
-      if (item.search === "tab=Today" && pathname === "/owner" && !search.includes("tab=")) {
-        return true;
+      if (item.search === "tab=Today" && pathname === "/owner") {
+        return !currentOwnerTab || currentOwnerTab === "Today" || currentOwnerTab === "Desk";
       }
       return pathname === item.path && search.includes(item.search);
     }
@@ -184,28 +194,44 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               aria-label={item.label}
               aria-current={active ? "page" : undefined}
               onClick={() => handleTabPress(item, active)}
-              className={`relative flex flex-col items-center justify-center min-h-[48px] min-w-[44px] w-full rounded-xl px-1 py-1.5 transition-colors duration-150 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-lime focus-visible:ring-inset active:scale-[0.97] ${
+              className={`relative flex flex-col items-center justify-center min-h-[48px] min-w-[44px] w-full rounded-xl px-1 py-1.5 transition-colors duration-150 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-lime focus-visible:ring-inset active:scale-[0.95] ${
                 active
-                  ? "bg-nav-active-bg text-nav-active-text"
+                  ? "text-nav-active-text"
                   : "text-nav-text-muted hover:text-nav-text hover:bg-white/[0.05]"
               }`}
             >
               {active && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-0.5 w-6 h-0.5 rounded-full bg-nav-active-text"
-                />
+                <>
+                  <motion.span
+                    layoutId="mobile-nav-active-bg"
+                    transition={NAV_SPRING}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-xl bg-nav-active-bg nav-active-shadow border border-nav-active-text/20 pointer-events-none"
+                  />
+                  <motion.span
+                    layoutId="mobile-nav-active-bar"
+                    transition={NAV_SPRING}
+                    aria-hidden="true"
+                    className="absolute top-0.5 w-6 h-0.5 rounded-full bg-nav-active-text shadow-[0_0_8px_rgba(168,255,0,0.65)] pointer-events-none"
+                  />
+                </>
               )}
-              <IconComponent
-                size={21}
-                strokeWidth={active ? 2.4 : 1.85}
-                className="shrink-0"
-                aria-hidden={true}
-              />
+              <motion.span
+                animate={{ y: active ? -1 : 0, scale: active ? 1.07 : 1 }}
+                transition={NAV_SPRING}
+                className="relative z-10 inline-flex items-center justify-center"
+              >
+                <IconComponent
+                  size={21}
+                  strokeWidth={active ? 2.4 : 1.85}
+                  className="shrink-0"
+                  aria-hidden={true}
+                />
+              </motion.span>
               {isOwner && item.id === "owner-overview" && ownerWaitingCount > 0 && (
                 <span
                   aria-label={`${ownerWaitingCount} waiting for approval`}
-                  className="absolute top-1 right-2 min-w-[20px] h-5 px-1 rounded-full bg-[#B91C1C] text-white text-[11px] font-extrabold leading-none flex items-center justify-center tabular-nums shadow-sm"
+                  className="z-20 absolute top-1 right-2 min-w-[20px] h-5 px-1 rounded-full bg-[#B91C1C] text-white text-[11px] font-extrabold leading-none flex items-center justify-center tabular-nums shadow-sm"
                 >
                   {ownerWaitingCount > 99 ? "99+" : ownerWaitingCount}
                 </span>
@@ -213,13 +239,13 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               {!isOwner && item.id === "messages" && unreadCount > 0 && (
                 <span
                   aria-label={`${unreadCount} unread conversations`}
-                  className="absolute top-1 right-2 min-w-[20px] h-5 px-1 rounded-full bg-[#B91C1C] text-white text-[11px] font-extrabold leading-none flex items-center justify-center tabular-nums shadow-sm"
+                  className="z-20 absolute top-1 right-2 min-w-[20px] h-5 px-1 rounded-full bg-[#B91C1C] text-white text-[11px] font-extrabold leading-none flex items-center justify-center tabular-nums shadow-sm"
                 >
                   {unreadCount > 99 ? "99+" : unreadCount}
                 </span>
               )}
               <span
-                className={`mt-1 text-[11px] leading-tight tracking-tight whitespace-nowrap ${
+                className={`relative z-10 mt-1 text-[11px] leading-tight tracking-tight whitespace-nowrap ${
                   active ? "font-bold" : "font-medium"
                 }`}
               >
@@ -241,22 +267,39 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             aria-expanded={showOwnerMoreMenu}
             aria-haspopup="dialog"
             onClick={onToggleOwnerMore}
-            className={`relative flex flex-col items-center justify-center min-h-[48px] min-w-[44px] w-full rounded-xl px-1 py-1.5 transition-colors duration-150 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-lime focus-visible:ring-inset active:scale-[0.97] ${
-              showOwnerMoreMenu
-                ? "bg-nav-active-bg text-nav-active-text"
+            className={`relative flex flex-col items-center justify-center min-h-[48px] min-w-[44px] w-full rounded-xl px-1 py-1.5 transition-colors duration-150 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-lime focus-visible:ring-inset active:scale-[0.95] ${
+              showOwnerMoreMenu || isMoreRouteActive
+                ? "text-nav-active-text"
                 : "text-nav-text-muted hover:text-nav-text hover:bg-white/[0.05]"
             }`}
           >
-            {showOwnerMoreMenu && (
-              <span
-                aria-hidden="true"
-                className="absolute top-0.5 w-6 h-0.5 rounded-full bg-nav-active-text"
-              />
+            {(showOwnerMoreMenu || isMoreRouteActive) && (
+              <>
+                <motion.span
+                  layoutId="mobile-nav-active-bg"
+                  transition={NAV_SPRING}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-xl bg-nav-active-bg nav-active-shadow border border-nav-active-text/20 pointer-events-none"
+                />
+                <motion.span
+                  layoutId="mobile-nav-active-bar"
+                  transition={NAV_SPRING}
+                  aria-hidden="true"
+                  className="absolute top-0.5 w-6 h-0.5 rounded-full bg-nav-active-text shadow-[0_0_8px_rgba(168,255,0,0.65)] pointer-events-none"
+                />
+              </>
             )}
-            <span className="relative inline-flex items-center justify-center shrink-0">
+            <motion.span
+              animate={{
+                y: showOwnerMoreMenu || isMoreRouteActive ? -1 : 0,
+                scale: showOwnerMoreMenu || isMoreRouteActive ? 1.07 : 1,
+              }}
+              transition={NAV_SPRING}
+              className="relative z-10 inline-flex items-center justify-center shrink-0"
+            >
               <MoreHorizontal
                 size={21}
-                strokeWidth={showOwnerMoreMenu ? 2.4 : 1.85}
+                strokeWidth={showOwnerMoreMenu || isMoreRouteActive ? 2.4 : 1.85}
                 className="shrink-0"
                 aria-hidden={true}
               />
@@ -266,10 +309,10 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                   className="absolute -top-0.5 -right-1 w-2.5 h-2.5 rounded-full bg-[#B91C1C] border border-white/70"
                 />
               )}
-            </span>
+            </motion.span>
             <span
-              className={`mt-1 text-[11px] leading-tight tracking-tight whitespace-nowrap ${
-                showOwnerMoreMenu ? "font-bold" : "font-medium"
+              className={`relative z-10 mt-1 text-[11px] leading-tight tracking-tight whitespace-nowrap ${
+                showOwnerMoreMenu || isMoreRouteActive ? "font-bold" : "font-medium"
               }`}
             >
               More

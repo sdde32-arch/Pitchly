@@ -19,15 +19,15 @@ export const Button: React.FC<ButtonProps> = ({
   
   let variantClasses = "";
   if (variant === 'primary') {
-    variantClasses = "bg-cta-bg text-cta-text hover:bg-cta-bg-hover shadow-sm font-bold";
+    variantClasses = "bg-cta-bg text-cta-text hover:bg-cta-bg-hover btn-premium-cta font-bold";
   } else if (variant === 'secondary') {
-    variantClasses = "bg-surface-raised text-text-primary hover:bg-border-subtle border border-border-subtle shadow-sm";
+    variantClasses = "bg-surface-raised text-text-primary hover:bg-border-subtle border border-border-subtle shadow-sm hover:shadow-md";
   } else if (variant === 'outline') {
-    variantClasses = "bg-surface-card text-text-primary border border-border-subtle hover:bg-surface-raised hover:border-[#383838] active:bg-border-subtle";
+    variantClasses = "bg-surface-card text-text-primary border border-border-subtle hover:bg-surface-raised hover:border-border-prominent shadow-2xs hover:shadow-sm active:bg-border-subtle";
   } else if (variant === 'text') {
     variantClasses = "bg-transparent text-primary-lime p-0 hover:text-[#96E600] active:text-[#85CC00] hover:underline gap-1.5 min-h-[44px]";
   } else if (variant === 'danger') {
-    variantClasses = "bg-[#EF4444] text-white hover:bg-red-600 active:bg-red-700 shadow-sm shadow-red-500/20";
+    variantClasses = "bg-[#EF4444] text-white hover:bg-red-600 active:bg-red-700 shadow-md shadow-red-500/25";
   }
 
   const widthClass = fullWidth ? "w-full" : "w-auto px-4";

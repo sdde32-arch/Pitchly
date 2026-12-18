@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { MapPin, Star, Heart, Zap, Flame } from 'lucide-react';
+import { HEART_POP_TRANSITION } from '../utils/motion';
 import { PitchStatus, Turf } from '../types';
 import { PhotoPlaceholder } from './ui/PhotoPlaceholder';
 
@@ -49,7 +51,7 @@ export const PitchCard: React.FC<PitchCardProps> = ({
   return (
     <article
       onClick={handleCardClick}
-      className="group cursor-pointer rounded-2xl bg-surface-card border border-border-subtle hover:border-border-prominent hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col justify-between"
+      className="group cursor-pointer rounded-2xl bg-surface-card border border-border-subtle hover:border-border-prominent card-premium-hover overflow-hidden flex flex-col justify-between"
     >
       {/* Top Image with Overlaid Badges */}
       <div className="relative w-full h-32 bg-surface-raised overflow-hidden">
@@ -80,13 +82,21 @@ export const PitchCard: React.FC<PitchCardProps> = ({
               onToggleFavorite(pitch.id, e);
             }
           }}
-          className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 dark:bg-black/75 backdrop-blur-md flex items-center justify-center text-text-tertiary hover:text-primary-lime border border-border-subtle transition-colors cursor-pointer shadow-xs"
+          className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 dark:bg-black/75 backdrop-blur-md flex items-center justify-center text-text-tertiary hover:text-primary-lime border border-border-subtle transition-colors active:scale-90 cursor-pointer shadow-xs"
           aria-label="Save pitch"
         >
-          <Heart
-            size={15}
-            className={isFavorited ? 'fill-primary-lime text-primary-lime' : ''}
-          />
+          <motion.span
+            key={isFavorited ? 'fav' : 'unfav'}
+            initial={{ scale: 0.72 }}
+            animate={{ scale: 1 }}
+            transition={HEART_POP_TRANSITION}
+            className="inline-flex items-center justify-center"
+          >
+            <Heart
+              size={15}
+              className={isFavorited ? 'fill-primary-lime text-primary-lime' : ''}
+            />
+          </motion.span>
         </button>
 
         {/* Overlaid Bottom-Right Rating */}

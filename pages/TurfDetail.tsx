@@ -49,7 +49,7 @@ import {
 } from "lucide-react";
 import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import { TipCard } from "../components/onboarding/TipCard";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import { useBooking } from "../context/BookingContext";
 import { useUser } from "../context/UserContext";
 import { useChatUnread } from "../context/ChatUnreadContext";

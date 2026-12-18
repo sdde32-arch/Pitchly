@@ -12,6 +12,8 @@ import {
   X,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { AnimatePresence, motion } from "motion/react";
+import { EASE_OUT_EXPO } from "../../utils/motion";
 import { Notification } from "../../types/firebase";
 import {
   UserBookingRecord,
@@ -216,7 +218,7 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
             <button
               type="button"
               onClick={() => navigate("/auth")}
-              className="h-8 px-3 rounded-lg bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="h-8 px-3 rounded-lg bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-xs font-bold inline-flex items-center gap-1.5 btn-premium-cta cursor-pointer whitespace-nowrap shrink-0"
             >
               <LogIn size={12} className="shrink-0" />
               <span>Sign In</span>
@@ -231,7 +233,7 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
     <section
       id="home-user-status-card"
       aria-label="Your bookings, cancellations, and refund status"
-      className="bg-surface-card border border-border-subtle rounded-2xl shadow-xs overflow-hidden"
+      className="bg-surface-card border border-border-subtle rounded-2xl card-elevated overflow-hidden"
     >
       {/* Aligned Compact Header */}
       <div className="px-4 py-2.5 flex items-center justify-between gap-2 border-b border-border-subtle">
@@ -530,7 +532,7 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
                           onClick={() =>
                             navigate(`/booking-confirmation/${booking.id}?openUpgrade=true`)
                           }
-                          className="h-8 px-3 rounded-lg bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                          className="h-8 px-3 rounded-lg bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-xs font-bold inline-flex items-center gap-1.5 btn-premium-cta cursor-pointer whitespace-nowrap shrink-0"
                         >
                           <CreditCard size={13} className="shrink-0" />
                           <span>Pay Now</span>
@@ -547,7 +549,7 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
                       <button
                         type="button"
                         onClick={() => navigate(`/booking-confirmation/${booking.id}`)}
-                        className="h-8 px-3 rounded-lg bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        className="h-8 px-3 rounded-lg bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-xs font-bold inline-flex items-center gap-1.5 btn-premium-cta cursor-pointer whitespace-nowrap shrink-0"
                       >
                         <Ticket size={13} className="shrink-0" />
                         <span>View Pass</span>
@@ -577,59 +579,70 @@ export const UserStatusCard: React.FC<UserStatusCardProps> = ({
                 </span>
               </button>
 
-              {showMoreUpcoming && (
-                <div className="mt-1.5 divide-y divide-border-subtle/70">
-                  {secondaryUpcoming.map((item) => {
-                    const pitchLabel =
-                      item.booking.pitchName || item.booking.turfName || "Booked Pitch";
-                    const toneTextClass =
-                      item.tone === "confirmed"
-                        ? "text-emerald-600 dark:text-primary-lime"
-                        : item.tone === "hold"
-                        ? "text-sky-600 dark:text-sky-400"
-                        : "text-amber-600 dark:text-amber-400";
+              <AnimatePresence initial={false}>
+                {showMoreUpcoming && (
+                  <motion.div
+                    key="more-upcoming"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+                    className="overflow-hidden"
+                  >
+                    <div className="mt-1.5 divide-y divide-border-subtle/70">
+                      {secondaryUpcoming.map((item) => {
+                        const pitchLabel =
+                          item.booking.pitchName || item.booking.turfName || "Booked Pitch";
+                        const toneTextClass =
+                          item.tone === "confirmed"
+                            ? "text-emerald-600 dark:text-primary-lime"
+                            : item.tone === "hold"
+                            ? "text-sky-600 dark:text-sky-400"
+                            : "text-amber-600 dark:text-amber-400";
 
-                    return (
-                      <button
-                        key={item.booking.id}
-                        type="button"
-                        onClick={() =>
-                          navigate(`/booking-confirmation/${item.booking.id}`)
-                        }
-                        className="w-full py-1.5 flex items-center justify-between gap-3 text-left hover:bg-surface-raised/60 rounded-lg px-2 -mx-2 transition-colors cursor-pointer"
-                      >
-                        <div className="min-w-0 flex items-center gap-1.5 text-xs">
-                          <span className="font-bold text-text-primary truncate">
-                            {pitchLabel}
-                          </span>
-                          <span className="text-text-tertiary" aria-hidden="true">
-                            ·
-                          </span>
-                          <span className="text-text-secondary tabular-nums shrink-0">
-                            {formatShortDate(item.booking.date)},{" "}
-                            {formatTimeDisplay(item.booking)}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <span className={`text-[11px] font-semibold ${toneTextClass}`}>
-                            {item.statusLabel}
-                          </span>
-                          <ChevronRight size={13} className="text-text-tertiary shrink-0" />
-                        </div>
-                      </button>
-                    );
-                  })}
-                  {upcomingBookings.length > 4 && (
-                    <button
-                      type="button"
-                      onClick={() => navigate("/bookings")}
-                      className="w-full pt-1.5 text-xs font-semibold text-primary-lime hover:underline text-left cursor-pointer"
-                    >
-                      View all {upcomingBookings.length} upcoming bookings
-                    </button>
-                  )}
-                </div>
-              )}
+                        return (
+                          <button
+                            key={item.booking.id}
+                            type="button"
+                            onClick={() =>
+                              navigate(`/booking-confirmation/${item.booking.id}`)
+                            }
+                            className="w-full py-1.5 flex items-center justify-between gap-3 text-left hover:bg-surface-raised/60 rounded-lg px-2 -mx-2 transition-colors cursor-pointer"
+                          >
+                            <div className="min-w-0 flex items-center gap-1.5 text-xs">
+                              <span className="font-bold text-text-primary truncate">
+                                {pitchLabel}
+                              </span>
+                              <span className="text-text-tertiary" aria-hidden="true">
+                                ·
+                              </span>
+                              <span className="text-text-secondary tabular-nums shrink-0">
+                                {formatShortDate(item.booking.date)},{" "}
+                                {formatTimeDisplay(item.booking)}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <span className={`text-[11px] font-semibold ${toneTextClass}`}>
+                                {item.statusLabel}
+                              </span>
+                              <ChevronRight size={13} className="text-text-tertiary shrink-0" />
+                            </div>
+                          </button>
+                        );
+                      })}
+                      {upcomingBookings.length > 4 && (
+                        <button
+                          type="button"
+                          onClick={() => navigate("/bookings")}
+                          className="w-full pt-1.5 text-xs font-semibold text-primary-lime hover:underline text-left cursor-pointer"
+                        >
+                          View all {upcomingBookings.length} upcoming bookings
+                        </button>
+                      )}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           )}
         </div>

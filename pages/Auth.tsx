@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
+import { TAB_SPRING } from "../utils/motion";
 import { auth } from "../lib/firebase";
 import {
   createUserWithEmailAndPassword,
@@ -997,33 +998,49 @@ export const Auth: React.FC = () => {
                   <div
                     role="tablist"
                     aria-label="Authentication mode"
-                    className="grid grid-cols-2 p-1 rounded-xl bg-surface-raised border border-border-subtle mb-5"
+                    className="grid grid-cols-2 p-1 rounded-xl tab-track-premium mb-5"
                   >
                     <button
                       type="button"
                       role="tab"
                       aria-selected={mode === "SIGN_IN"}
                       onClick={() => switchMode("SIGN_IN")}
-                      className={`min-h-[40px] rounded-lg text-[13px] font-bold transition-all cursor-pointer ${
+                      className={`relative min-h-[40px] rounded-lg text-[13px] font-bold transition-colors cursor-pointer ${
                         mode === "SIGN_IN"
-                          ? "bg-surface-card text-text-primary shadow-sm ring-1 ring-border-subtle"
+                          ? "text-text-primary"
                           : "text-text-secondary hover:text-text-primary"
                       }`}
                     >
-                      Log In
+                      {mode === "SIGN_IN" && (
+                        <motion.span
+                          layoutId="auth-mode-pill"
+                          transition={TAB_SPRING}
+                          aria-hidden="true"
+                          className="absolute inset-0 rounded-lg bg-surface-card tab-active-shadow pointer-events-none"
+                        />
+                      )}
+                      <span className="relative z-10">Log In</span>
                     </button>
                     <button
                       type="button"
                       role="tab"
                       aria-selected={mode === "SIGN_UP"}
                       onClick={() => switchMode("SIGN_UP")}
-                      className={`min-h-[40px] rounded-lg text-[13px] font-bold transition-all cursor-pointer ${
+                      className={`relative min-h-[40px] rounded-lg text-[13px] font-bold transition-colors cursor-pointer ${
                         mode === "SIGN_UP"
-                          ? "bg-surface-card text-text-primary shadow-sm ring-1 ring-border-subtle"
+                          ? "text-text-primary"
                           : "text-text-secondary hover:text-text-primary"
                       }`}
                     >
-                      Register
+                      {mode === "SIGN_UP" && (
+                        <motion.span
+                          layoutId="auth-mode-pill"
+                          transition={TAB_SPRING}
+                          aria-hidden="true"
+                          className="absolute inset-0 rounded-lg bg-surface-card tab-active-shadow pointer-events-none"
+                        />
+                      )}
+                      <span className="relative z-10">Register</span>
                     </button>
                   </div>
                 )}

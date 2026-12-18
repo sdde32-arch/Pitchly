@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { motion } from 'motion/react';
+import { EASE_OUT_EXPO } from '../../utils/motion';
 import { Layout } from '../../components/Layout';
 import { useUser } from '../../context/UserContext';
 import { Turf } from '../../types';
@@ -13,8 +15,8 @@ import {
   Building2, 
   Edit3, 
   Calendar,
-  Layers,
-  ChevronRight
+  Eye,
+  RefreshCw,
 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { pitchService } from '../../services/pitchService';
@@ -28,6 +30,8 @@ export const ManagePitches: React.FC = () => {
 
   const [pitches, setPitches] = useState<(Turf & { changeRequestMessage?: string })[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
   const [failedPitchIds, setFailedPitchIds] = useState<Set<string>>(new Set());
 
   const [showSubmittedForReview, setShowSubmittedForReview] = useState(false);
@@ -50,6 +54,8 @@ export const ManagePitches: React.FC = () => {
   useEffect(() => {
     if (authLoading) return;
     const fetchPitches = async () => {
+      setLoading(true);
+      setLoadError(null);
       try {
         if (!user) return;
 
@@ -77,12 +83,13 @@ export const ManagePitches: React.FC = () => {
         setPitches(combined);
       } catch (err) {
         console.error("Error fetching pitches:", err);
+        setLoadError("Could not load your facilities. Check your connection and try again.");
       } finally {
         setLoading(false);
       }
     };
     fetchPitches();
-  }, [user, authLoading]);
+  }, [user, authLoading, retryKey]);
 
   const getStatusBadge = (pitch: Turf) => {
     switch (String(pitch.status || '').toLowerCase()) {
@@ -129,22 +136,24 @@ export const ManagePitches: React.FC = () => {
         <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <button
-              onClick={() => navigate('/owner')}
+              type="button"
+              onClick={() => navigate('/owner?tab=Today')}
               className="inline-flex items-center text-xs font-bold text-text-secondary hover:text-text-primary transition-colors mb-2 cursor-pointer"
             >
-              <ArrowLeft size={14} className="mr-1.5" /> Back to Overview
+              <ArrowLeft size={14} className="mr-1.5" /> Back to Operations Desk
             </button>
             <h1 className="text-xl sm:text-2xl font-extrabold text-text-primary tracking-tight">
-              Sports Facilities & Pitches
+              Sports Facilities &amp; Pitches
             </h1>
             <p className="text-xs text-text-secondary mt-0.5">
-              Manage your listed turf pitches, hourly rates, and facility status.
+              Manage your listed turf pitches, hourly rates, deposit rules, and verification status.
             </p>
           </div>
 
           <button
+            type="button"
             onClick={() => navigate('/owner/add-pitch')}
-            className="px-4 py-2.5 bg-primary-lime hover:bg-[#96E600] text-accent-text font-extrabold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm shadow-primary-lime/20 active:scale-95 transition-all cursor-pointer self-start sm:self-auto"
+            className="min-h-[44px] px-4 py-2.5 bg-cta-bg hover:bg-cta-bg-hover text-cta-text font-extrabold text-xs rounded-xl flex items-center justify-center gap-1.5 btn-premium-cta active:scale-95 cursor-pointer self-start sm:self-auto"
           >
             <Plus size={16} strokeWidth={2.5} />
             <span>Add New Pitch</span>
@@ -217,6 +226,19 @@ export const ManagePitches: React.FC = () => {
               <div key={i} className="bg-surface-card rounded-2xl p-4 border border-border-subtle h-64 animate-pulse" />
             ))}
           </div>
+        ) : loadError ? (
+          <div className="bg-surface-card border border-status-error/40 rounded-2xl p-6 text-center max-w-lg mx-auto my-8 space-y-3">
+            <AlertCircle size={28} className="mx-auto text-status-error" />
+            <p className="text-sm font-bold text-text-primary">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => setRetryKey((k) => k + 1)}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-cta-bg hover:bg-cta-bg-hover text-cta-text text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer"
+            >
+              <RefreshCw size={14} />
+              <span>Retry</span>
+            </button>
+          </div>
         ) : pitches.length === 0 ? (
           <div className="bg-surface-card rounded-2xl p-8 sm:p-12 text-center border border-border-subtle max-w-lg mx-auto my-8 space-y-4">
             <div className="w-14 h-14 bg-surface-raised rounded-2xl flex items-center justify-center mx-auto text-text-tertiary">
@@ -240,10 +262,17 @@ export const ManagePitches: React.FC = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {pitches.map((pitch) => (
-              <div
+            {pitches.map((pitch, idx) => (
+              <motion.div
                 key={pitch.id}
-                className="bg-surface-card rounded-2xl overflow-hidden border border-border-subtle hover:border-border-prominent transition-all group flex flex-col justify-between shadow-sm"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.28,
+                  delay: Math.min(idx * 0.045, 0.27),
+                  ease: EASE_OUT_EXPO,
+                }}
+                className="bg-surface-card rounded-2xl overflow-hidden border border-border-subtle card-premium-hover group flex flex-col justify-between"
               >
                 <div>
                   {/* Card Image Banner */}
@@ -254,6 +283,7 @@ export const ManagePitches: React.FC = () => {
                       <img
                         src={pitch.image}
                         alt={pitch.name}
+                        referrerPolicy="no-referrer"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         onError={() => {
                           if (pitch.id) {
@@ -283,7 +313,7 @@ export const ManagePitches: React.FC = () => {
                   <div className="p-4 sm:p-5 space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-text-secondary font-medium">Rate / Hour</span>
-                      <span className="text-sm font-extrabold text-text-primary">
+                      <span className="text-sm font-extrabold text-text-primary tabular-nums">
                         UGX {(pitch.pricePerHour || 0).toLocaleString()}
                       </span>
                     </div>
@@ -302,7 +332,7 @@ export const ManagePitches: React.FC = () => {
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between text-xs text-text-tertiary pt-2.5 border-t border-border-subtle">
+                    <div className="flex items-center justify-between text-xs text-text-tertiary pt-2.5 border-t border-border-subtle tabular-nums">
                       <div className="flex items-center gap-1">
                         <Clock size={12} />
                         <span>{pitch.openingHour} – {pitch.closingHour}</span>
@@ -315,22 +345,33 @@ export const ManagePitches: React.FC = () => {
                 {/* Card Footer Actions */}
                 <div className="p-3 sm:p-3.5 bg-surface-raised/40 border-t border-border-subtle flex items-center gap-2">
                   <button
+                    type="button"
                     onClick={() => navigate(`/owner/edit-pitch/${pitch.id}`)}
-                    className="flex-1 h-9 bg-surface-card hover:bg-surface-raised border border-border-subtle text-text-primary rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+                    className="flex-1 min-h-[40px] bg-surface-card hover:bg-surface-raised border border-border-subtle text-text-primary rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer"
                   >
                     <Edit3 size={13} />
                     <span>Edit Pitch</span>
                   </button>
                   <button
+                    type="button"
+                    onClick={() => navigate(`/turf/${pitch.id}`)}
+                    className="min-h-[40px] px-3 bg-surface-card hover:bg-surface-raised border border-border-subtle text-text-secondary hover:text-text-primary rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all active:scale-95 cursor-pointer"
+                    title="Preview Player Listing"
+                    aria-label={`Preview ${pitch.name}`}
+                  >
+                    <Eye size={13} />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => navigate('/owner?tab=Today')}
-                    className="h-9 px-3.5 bg-primary-lime/10 hover:bg-primary-lime/20 text-primary-lime border border-primary-lime/30 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all active:scale-95 cursor-pointer"
-                    title="Manage Slots"
+                    className="min-h-[40px] px-3.5 bg-primary-lime/10 hover:bg-primary-lime/20 text-primary-lime border border-primary-lime/30 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all active:scale-95 cursor-pointer"
+                    title="Open Operations Desk"
                   >
                     <Calendar size={13} />
-                    <span>Slots</span>
+                    <span>Desk</span>
                   </button>
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
         )}

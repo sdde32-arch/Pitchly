@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { motion } from 'motion/react';
+import { TAB_SPRING } from '../utils/motion';
 import {
   ArrowRight,
   ArrowLeft,
@@ -509,26 +511,42 @@ export const Onboarding: React.FC = () => {
                 role="tab"
                 aria-selected={roleView === 'player'}
                 onClick={() => handleRoleSwitch('player')}
-                className={`min-h-[34px] px-3 sm:px-4 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                className={`relative min-h-[34px] px-3 sm:px-4 rounded-full text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
                   roleView === 'player'
-                    ? 'bg-primary-lime text-neutral-950'
+                    ? 'text-neutral-950'
                     : 'text-white/80 hover:text-white'
                 }`}
               >
-                Players
+                {roleView === 'player' && (
+                  <motion.span
+                    layoutId="onboarding-mobile-role-pill"
+                    transition={TAB_SPRING}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full bg-primary-lime tab-active-lime-shadow pointer-events-none"
+                  />
+                )}
+                <span className="relative z-10">Players</span>
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={roleView === 'manager'}
                 onClick={() => handleRoleSwitch('manager')}
-                className={`min-h-[34px] px-3 sm:px-4 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                className={`relative min-h-[34px] px-3 sm:px-4 rounded-full text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
                   roleView === 'manager'
-                    ? 'bg-primary-lime text-neutral-950'
+                    ? 'text-neutral-950'
                     : 'text-white/80 hover:text-white'
                 }`}
               >
-                Managers
+                {roleView === 'manager' && (
+                  <motion.span
+                    layoutId="onboarding-mobile-role-pill"
+                    transition={TAB_SPRING}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full bg-primary-lime tab-active-lime-shadow pointer-events-none"
+                  />
+                )}
+                <span className="relative z-10">Managers</span>
               </button>
             </div>
 
@@ -640,33 +658,49 @@ export const Onboarding: React.FC = () => {
             <div
               role="tablist"
               aria-label="Choose onboarding track"
-              className="flex items-center rounded-xl bg-surface-card border border-border-subtle p-1"
+              className="flex items-center rounded-xl tab-track-premium p-1"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={roleView === 'player'}
                 onClick={() => handleRoleSwitch('player')}
-                className={`min-h-[36px] px-4 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+                className={`relative min-h-[36px] px-4 rounded-lg text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   roleView === 'player'
-                    ? 'bg-cta-bg text-cta-text shadow-sm'
+                    ? 'text-cta-text font-bold'
                     : 'text-text-secondary hover:text-text-primary'
                 }`}
               >
-                For Players
+                {roleView === 'player' && (
+                  <motion.span
+                    layoutId="onboarding-desktop-role-pill"
+                    transition={TAB_SPRING}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-lg bg-cta-bg tab-active-lime-shadow pointer-events-none"
+                  />
+                )}
+                <span className="relative z-10">For Players</span>
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={roleView === 'manager'}
                 onClick={() => handleRoleSwitch('manager')}
-                className={`min-h-[36px] px-4 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+                className={`relative min-h-[36px] px-4 rounded-lg text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   roleView === 'manager'
-                    ? 'bg-cta-bg text-cta-text shadow-sm'
+                    ? 'text-cta-text font-bold'
                     : 'text-text-secondary hover:text-text-primary'
                 }`}
               >
-                For Pitch Managers
+                {roleView === 'manager' && (
+                  <motion.span
+                    layoutId="onboarding-desktop-role-pill"
+                    transition={TAB_SPRING}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-lg bg-cta-bg tab-active-lime-shadow pointer-events-none"
+                  />
+                )}
+                <span className="relative z-10">For Pitch Managers</span>
               </button>
             </div>
 

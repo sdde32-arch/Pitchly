@@ -468,7 +468,7 @@ export const GateCheckInModal: React.FC<GateCheckInModalProps> = ({
               <div className="rounded-xl bg-surface-card border border-border-subtle px-3 py-2 text-xs text-text-secondary flex items-center gap-2">
                 <Clock size={15} className="text-amber-500 shrink-0" />
                 <span>
-                  This booking is not confirmed yet. Confirm payment on the Today board before
+                  This booking is not confirmed yet. Confirm payment on the Operations Desk before
                   checking the player in.
                 </span>
               </div>

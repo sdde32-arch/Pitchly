@@ -18,6 +18,8 @@ import { PhotoPlaceholder } from "../components/ui/PhotoPlaceholder";
 import { getSupportMailto } from "../utils/contact";
 import { getBookingRefCode } from "../utils/matchPass";
 import { FEATURES } from "../config/features";
+import { AnimatePresence, motion } from "motion/react";
+import { TAB_SPRING, MODAL_SPRING, TAB_PANEL_TRANSITION, EASE_OUT_EXPO } from "../utils/motion";
 
 const PLAYER_CANCELLABLE_STATUSES = new Set<string>([
   BookingStatus.PENDING_PAYMENT,
@@ -289,23 +291,31 @@ export const Bookings: React.FC = () => {
     <Layout>
       <div className="min-h-full bg-app-base text-text-primary font-sans pb-24 relative">
         {/* Dynamic Toast Feedback */}
-        {feedbackToast && (
-          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-sm">
-            <div className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 shadow-xl animate-fadeIn ${
-              feedbackToast.type === "success" 
-                ? "bg-[#22C55E]/15 border-[#22C55E]/40 text-[#22C55E]" 
-                : "bg-[#EF4444]/15 border-[#EF4444]/40 text-[#EF4444]"
-            }`}>
-              <div className="flex items-center gap-2 text-xs font-bold min-w-0">
-                <CheckCircle2 size={16} className="shrink-0" />
-                <span className="truncate">{feedbackToast.message}</span>
+        <AnimatePresence>
+          {feedbackToast && (
+            <motion.div
+              initial={{ opacity: 0, y: -14, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -10, scale: 0.96 }}
+              transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+              className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-sm"
+            >
+              <div className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 shadow-xl backdrop-blur-md ${
+                feedbackToast.type === "success" 
+                  ? "bg-[#22C55E]/15 border-[#22C55E]/40 text-[#22C55E]" 
+                  : "bg-[#EF4444]/15 border-[#EF4444]/40 text-[#EF4444]"
+              }`}>
+                <div className="flex items-center gap-2 text-xs font-bold min-w-0">
+                  <CheckCircle2 size={16} className="shrink-0" />
+                  <span className="truncate">{feedbackToast.message}</span>
+                </div>
+                <button onClick={() => setFeedbackToast(null)} className="p-1 text-text-tertiary hover:text-text-primary cursor-pointer">
+                  <X size={14} />
+                </button>
               </div>
-              <button onClick={() => setFeedbackToast(null)} className="p-1 text-text-tertiary hover:text-text-primary cursor-pointer">
-                <X size={14} />
-              </button>
-            </div>
-          </div>
-        )}
+            </motion.div>
+          )}
+        </AnimatePresence>
         {/* Header */}
         <div className="max-w-xl mx-auto p-4 flex items-center justify-between sticky top-0 bg-app-base/90 backdrop-blur-md z-40 border-b border-border-subtle">
           <button 
@@ -324,31 +334,56 @@ export const Bookings: React.FC = () => {
 
         <div className="max-w-xl mx-auto p-4 space-y-6">
           {/* Segmented Filter Control */}
-          <div id="bookings-filter-control" className="p-1 bg-surface-card rounded-2xl border border-border-subtle flex gap-1 items-center scroll-mt-24">
+          <div
+            id="bookings-filter-control"
+            role="tablist"
+            aria-label="Booking status filter"
+            className="p-1 rounded-2xl tab-track-premium flex gap-1 items-center scroll-mt-24"
+          >
             {(["upcoming", "completed", "cancelled"] as const).map((tab) => {
               const isActive = activeTab === tab;
               return (
                 <button 
                   key={tab}
-                  className={`flex-1 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all min-h-[40px] cursor-pointer ${
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  className={`relative flex-1 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors min-h-[40px] cursor-pointer whitespace-nowrap ${
                     isActive 
-                      ? "bg-primary-lime text-accent-text shadow-sm shadow-primary-lime/20" 
-                      : "text-text-secondary hover:text-text-primary hover:bg-surface-raised"
+                      ? "text-accent-text font-extrabold" 
+                      : "text-text-secondary hover:text-text-primary"
                   }`}
                   onClick={() => setActiveTab(tab)}
                 >
-                  {tab}
+                  {isActive && (
+                    <motion.span
+                      layoutId="player-bookings-tab"
+                      transition={TAB_SPRING}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-xl bg-primary-lime tab-active-lime-shadow pointer-events-none"
+                    />
+                  )}
+                  <span className="relative z-10">{tab}</span>
                 </button>
               );
             })}
           </div>
 
           {/* List */}
-          <div id="walkthrough-qr-pass-section" className="flex flex-col gap-4 scroll-mt-24">
-            {/* 15-Minute Payment Policy Notice */}
-            {activeTab === "upcoming" && filteredBookings.some(b => b.status === BookingStatus.PENDING || b.status === BookingStatus.PENDING_PAYMENT) && (
-              <div className="bg-[#FACC15]/10 border border-[#FACC15]/30 rounded-2xl p-3 flex items-center gap-2.5 text-[#FACC15] text-xs">
-                <Clock size={16} className="shrink-0 animate-pulse" />
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeTab}
+              id="walkthrough-qr-pass-section"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={TAB_PANEL_TRANSITION}
+              className="flex flex-col gap-4 scroll-mt-24"
+            >
+              {/* 15-Minute Payment Policy Notice */}
+              {activeTab === "upcoming" && filteredBookings.some(b => b.status === BookingStatus.PENDING || b.status === BookingStatus.PENDING_PAYMENT) && (
+                <div className="bg-[#FACC15]/10 border border-[#FACC15]/30 rounded-2xl p-3 flex items-center gap-2.5 text-[#FACC15] text-xs">
+                  <Clock size={16} className="shrink-0" />
                 <p>
                   <strong>15-Minute Payment Policy:</strong> Pending reservations are automatically released if payment is not completed within 15 minutes.
                 </p>
@@ -401,7 +436,7 @@ export const Bookings: React.FC = () => {
                 );
 
                 return (
-                <div key={b.id} className="bg-surface-card rounded-2xl p-4 border border-border-subtle space-y-4 hover:border-[#383838] transition-all">
+                <div key={b.id} className="bg-surface-card rounded-2xl p-4 border border-border-subtle space-y-4 card-premium-hover">
                   <div className="flex justify-between items-center pb-3 border-b border-border-subtle">
                     <div>
                       <p className="text-text-primary font-bold text-sm">
@@ -740,35 +775,47 @@ export const Bookings: React.FC = () => {
                   </div>
 
                   {/* Expandable Report Selection Menu */}
-                  {activeReportMenu === b.id && (
-                    <div className="mt-3 p-2 bg-surface-raised rounded-xl border border-border-subtle space-y-1 text-left animate-fadeIn">
-                      <button
-                        onClick={() => {
-                          setReportTarget({ type: ReportTargetType.BOOKING, id: b.id });
-                          setActiveReportMenu(null);
-                        }}
-                        className="w-full p-2.5 text-xs font-bold text-text-primary hover:bg-border-subtle rounded-lg transition-colors flex items-center gap-2 cursor-pointer"
+                  <AnimatePresence initial={false}>
+                    {activeReportMenu === b.id && (
+                      <motion.div
+                        key={`report-${b.id}`}
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                        className="overflow-hidden"
                       >
-                        <AlertTriangle size={15} className="text-[#FACC15]" />
-                        <span>Report booking issue (no-show, condition)</span>
-                      </button>
-                      <button
-                        onClick={() => {
-                          setReportTarget({ type: ReportTargetType.USER, id: b.ownerId || "unknown_owner" });
-                          setActiveReportMenu(null);
-                        }}
-                        className="w-full p-2.5 text-xs font-bold text-[#EF4444] hover:bg-border-subtle rounded-lg transition-colors flex items-center gap-2 cursor-pointer"
-                      >
-                        <User size={15} />
-                        <span>Report Pitch Manager (conduct, fraud)</span>
-                      </button>
-                    </div>
-                  )}
+                        <div className="mt-3 p-2 bg-surface-raised rounded-xl border border-border-subtle space-y-1 text-left">
+                          <button
+                            onClick={() => {
+                              setReportTarget({ type: ReportTargetType.BOOKING, id: b.id });
+                              setActiveReportMenu(null);
+                            }}
+                            className="w-full p-2.5 text-xs font-bold text-text-primary hover:bg-border-subtle rounded-lg transition-colors flex items-center gap-2 cursor-pointer"
+                          >
+                            <AlertTriangle size={15} className="text-[#FACC15]" />
+                            <span>Report booking issue (no-show, condition)</span>
+                          </button>
+                          <button
+                            onClick={() => {
+                              setReportTarget({ type: ReportTargetType.USER, id: b.ownerId || "unknown_owner" });
+                              setActiveReportMenu(null);
+                            }}
+                            className="w-full p-2.5 text-xs font-bold text-[#EF4444] hover:bg-border-subtle rounded-lg transition-colors flex items-center gap-2 cursor-pointer"
+                          >
+                            <User size={15} />
+                            <span>Report Pitch Manager (conduct, fraud)</span>
+                          </button>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               );
             })
           )}
-          </div>
+            </motion.div>
+          </AnimatePresence>
         </div>
       </div>
 
@@ -783,52 +830,71 @@ export const Bookings: React.FC = () => {
       )}
 
       {/* Confirmation Modal */}
-      {confirmModal && (
-        <div 
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fadeIn"
-          onClick={() => setConfirmModal(null)}
-        >
-          <div 
-            className="bg-surface-card border border-border-subtle p-5 rounded-2xl max-w-sm w-full space-y-4 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {confirmModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs"
+            onClick={() => setConfirmModal(null)}
           >
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#EF4444]/15 text-[#EF4444] flex items-center justify-center shrink-0">
-                <AlertTriangle size={20} />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 6 }}
+              transition={MODAL_SPRING}
+              className="bg-surface-card border border-border-subtle p-5 rounded-2xl max-w-sm w-full space-y-4 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#EF4444]/15 text-[#EF4444] flex items-center justify-center shrink-0">
+                  <AlertTriangle size={20} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-text-primary">{confirmModal.title}</h3>
+                  <p className="text-xs text-text-secondary mt-1">{confirmModal.message}</p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-sm font-black text-text-primary">{confirmModal.title}</h3>
-                <p className="text-xs text-text-secondary mt-1">{confirmModal.message}</p>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-border-subtle">
+                <button
+                  onClick={() => setConfirmModal(null)}
+                  className="px-3.5 py-2 rounded-xl bg-surface-raised hover:bg-border-subtle text-text-secondary text-xs font-bold transition-all cursor-pointer"
+                >
+                  Go Back
+                </button>
+                <button
+                  onClick={handleConfirmAction}
+                  className="px-4 py-2 rounded-xl bg-[#EF4444] hover:bg-[#EF4444]/90 text-white text-xs font-black transition-all shadow-md cursor-pointer"
+                >
+                  {confirmModal.action === "CANCEL" ? "Yes, Cancel Slot" : "Yes, Delete"}
+                </button>
               </div>
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border-subtle">
-              <button
-                onClick={() => setConfirmModal(null)}
-                className="px-3.5 py-2 rounded-xl bg-surface-raised hover:bg-border-subtle text-text-secondary text-xs font-bold transition-all cursor-pointer"
-              >
-                Go Back
-              </button>
-              <button
-                onClick={handleConfirmAction}
-                className="px-4 py-2 rounded-xl bg-[#EF4444] hover:bg-[#EF4444]/90 text-white text-xs font-black transition-all shadow-md cursor-pointer"
-              >
-                {confirmModal.action === "CANCEL" ? "Yes, Cancel Slot" : "Yes, Delete"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Request Refund Modal */}
-      {refundModalBooking && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs animate-fadeIn"
-          onClick={() => setRefundModalBooking(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-surface-card border border-border-subtle rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 text-left"
+      <AnimatePresence>
+        {refundModalBooking && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
+            onClick={() => setRefundModalBooking(null)}
           >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={MODAL_SPRING}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-surface-card border border-border-subtle rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 text-left"
+            >
             <div className="flex items-start justify-between gap-3 pb-3 border-b border-border-subtle">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
@@ -924,9 +990,10 @@ export const Bookings: React.FC = () => {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </Layout>
   );
 };

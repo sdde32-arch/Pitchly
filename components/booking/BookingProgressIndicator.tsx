@@ -1,6 +1,6 @@
 import React from "react";
 import { Check, Clock, CheckSquare, CreditCard, LucideIcon } from "lucide-react";
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 
 export type BookingStep = 1 | 2 | 3;
 

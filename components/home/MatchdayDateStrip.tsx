@@ -1,5 +1,7 @@
 import React from "react";
 import { Calendar } from "lucide-react";
+import { motion } from "motion/react";
+import { TAB_SPRING } from "../../utils/motion";
 
 interface MatchdayDateStripProps {
   selectedDate: string; // YYYY-MM-DD
@@ -48,7 +50,7 @@ export const MatchdayDateStrip: React.FC<MatchdayDateStripProps> = ({
         </span>
       </div>
 
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+      <div className="inline-flex items-center gap-1 p-1 rounded-2xl tab-track-premium overflow-x-auto no-scrollbar max-w-full">
         {matchdays.map((day) => {
           const isSelected = selectedDate === day.iso;
           return (
@@ -57,27 +59,35 @@ export const MatchdayDateStrip: React.FC<MatchdayDateStripProps> = ({
               id={`date-pill-${day.iso}`}
               type="button"
               onClick={() => onSelectDate(day.iso)}
-              className={`flex flex-col items-center justify-center min-w-[54px] sm:min-w-[60px] h-[46px] rounded-[10px] px-2 py-1 border transition-all duration-150 cursor-pointer shrink-0 select-none ${
+              className={`relative flex flex-col items-center justify-center min-w-[54px] sm:min-w-[60px] h-[46px] rounded-xl px-2 py-1 transition-colors duration-150 active:scale-[0.96] cursor-pointer shrink-0 select-none ${
                 isSelected
-                  ? "bg-primary-lime text-accent-text border-primary-lime shadow-xs font-bold"
-                  : "bg-surface-card hover:bg-surface-raised border-border-subtle hover:border-border-prominent text-text-secondary hover:text-text-primary"
+                  ? "text-accent-text font-bold"
+                  : "text-text-secondary hover:text-text-primary hover:bg-surface-card/60"
               }`}
             >
+              {isSelected && (
+                <motion.span
+                  layoutId="matchday-date-active"
+                  transition={TAB_SPRING}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-xl bg-primary-lime tab-active-lime-shadow pointer-events-none"
+                />
+              )}
               <span
-                className={`text-[9px] uppercase font-bold tracking-wider leading-none ${
+                className={`relative z-10 text-[9px] uppercase font-bold tracking-wider leading-none ${
                   isSelected ? "text-accent-text/80" : day.isWeekend ? "text-[#38BDF8]" : "text-text-tertiary"
                 }`}
               >
                 {day.dayName}
               </span>
               <span
-                className={`text-sm leading-tight font-extrabold tabular-nums mt-0.5 ${
+                className={`relative z-10 text-sm leading-tight font-extrabold tabular-nums mt-0.5 ${
                   isSelected ? "text-accent-text" : "text-text-primary"
                 }`}
               >
                 {day.dayNumber}
               </span>
-              <div className="flex items-center gap-1 leading-none">
+              <div className="relative z-10 flex items-center gap-1 leading-none">
                 <span className={`text-[9px] font-medium ${isSelected ? "text-accent-text/90" : "text-text-tertiary"}`}>
                   {day.monthShort}
                 </span>

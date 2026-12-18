@@ -62,7 +62,7 @@ import { Terms } from './pages/Terms';
 import { Privacy } from './pages/Privacy';
 
 import { HashRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { hideNativeSplashScreen, registerAndroidBackButton } from './utils/nativeBridge';
 const Router = HashRouter;
 
@@ -393,6 +393,7 @@ const App: React.FC = () => {
   }, []);
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="min-h-screen w-full bg-app-base text-text-primary">
       <ErrorBoundary>
         <ProviderLifecycleTracker name="ThemeProvider">
@@ -436,6 +437,7 @@ const App: React.FC = () => {
         </ProviderLifecycleTracker>
       </ErrorBoundary>
     </div>
+    </MotionConfig>
   );
 };
 

@@ -8,6 +8,8 @@ import {
   Clock,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { motion } from "motion/react";
+import { HEART_POP_TRANSITION } from "../../utils/motion";
 import { Pitch } from "../../types/firebase";
 import { PhotoPlaceholder } from "../ui/PhotoPlaceholder";
 
@@ -59,7 +61,7 @@ export const FootballPitchCard: React.FC<FootballPitchCardProps> = ({
     <article
       id={`pitch-card-${pitch.id}`}
       onClick={() => pitch.id && navigate(`/turf/${pitch.id}`, { state: { from: 'home' } })}
-      className="group relative bg-surface-card hover:bg-surface-raised rounded-2xl border border-border-subtle hover:border-primary-lime/40 transition-all duration-300 overflow-hidden flex flex-col justify-between shadow-xs hover:shadow-xl hover:shadow-black/15 cursor-pointer h-full"
+      className="group relative bg-surface-card hover:bg-surface-raised rounded-2xl border border-border-subtle hover:border-primary-lime/40 card-premium-hover overflow-hidden flex flex-col justify-between cursor-pointer h-full"
     >
       <div className="flex-1 flex flex-col">
         {/* Pitch Stadium Image Frame */}
@@ -98,11 +100,19 @@ export const FootballPitchCard: React.FC<FootballPitchCardProps> = ({
               className="pointer-events-auto w-8 h-8 rounded-full bg-black/55 hover:bg-black/85 backdrop-blur-md flex items-center justify-center text-white border border-white/15 transition-all active:scale-90 cursor-pointer shadow-xs"
               aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
             >
-              <Heart
-                size={16}
-                strokeWidth={isFavorite ? 3 : 2.5}
-                className={isFavorite ? "fill-primary-lime text-primary-lime" : "text-white/90"}
-              />
+              <motion.span
+                key={isFavorite ? "fav" : "unfav"}
+                initial={{ scale: 0.72 }}
+                animate={{ scale: 1 }}
+                transition={HEART_POP_TRANSITION}
+                className="inline-flex items-center justify-center"
+              >
+                <Heart
+                  size={16}
+                  strokeWidth={isFavorite ? 3 : 2.5}
+                  className={isFavorite ? "fill-primary-lime text-primary-lime" : "text-white/90"}
+                />
+              </motion.span>
             </button>
           </div>
 
@@ -169,7 +179,7 @@ export const FootballPitchCard: React.FC<FootballPitchCardProps> = ({
             e.stopPropagation();
             if (pitch.id) navigate(`/turf/${pitch.id}`, { state: { from: 'home' } });
           }}
-          className="h-9 px-3.5 rounded-xl bg-primary-lime hover:bg-primary-lime-hover text-black text-xs font-extrabold transition-all shadow-md shadow-primary-lime/20 flex items-center gap-1 cursor-pointer active:scale-95 shrink-0"
+          className="h-9 px-3.5 rounded-xl bg-primary-lime hover:bg-primary-lime-hover text-black text-xs font-extrabold btn-premium-cta flex items-center gap-1 cursor-pointer active:scale-95 shrink-0"
         >
           <span>View</span>
           <ChevronRight size={14} strokeWidth={2.5} />

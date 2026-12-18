@@ -6,7 +6,7 @@ import {
   Home, Sparkles, ShieldCheck, Zap, Layers
 } from 'lucide-react';
 import QRCode from 'qrcode';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { useTheme } from '../ThemeContext';
 
 // Primary live canonical HTTPS URL for Pitchly app

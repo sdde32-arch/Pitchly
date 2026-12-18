@@ -23,6 +23,7 @@ import {
   Radio,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import { EASE_OUT_EXPO, MODAL_SPRING } from "../utils/motion";
 import { Layout } from "../components/Layout";
 import { useUser } from "../context/UserContext";
 import { useInteractiveWalkthrough } from "../context/InteractiveWalkthroughContext";
@@ -638,15 +639,26 @@ export const Home: React.FC = () => {
                     </div>
                   ) : filteredPitches.length > 0 ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5 items-stretch">
-                      {filteredPitches.map((pitch) => (
-                        <FootballPitchCard
+                      {filteredPitches.map((pitch, idx) => (
+                        <motion.div
                           key={pitch.id}
-                          pitch={pitch}
-                          isFavorite={!!favorites[pitch.id || ""]}
-                          onToggleFavorite={toggleFavorite}
-                          selectedDate={selectedDate}
-                          distanceKm={(pitch as any)._computedDistanceKm}
-                        />
+                          initial={{ opacity: 0, y: 12 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{
+                            duration: 0.28,
+                            delay: Math.min(idx * 0.04, 0.24),
+                            ease: EASE_OUT_EXPO,
+                          }}
+                          className="h-full"
+                        >
+                          <FootballPitchCard
+                            pitch={pitch}
+                            isFavorite={!!favorites[pitch.id || ""]}
+                            onToggleFavorite={toggleFavorite}
+                            selectedDate={selectedDate}
+                            distanceKm={(pitch as any)._computedDistanceKm}
+                          />
+                        </motion.div>
                       ))}
                     </div>
                   ) : realPitches.length === 0 ? (
@@ -695,10 +707,10 @@ export const Home: React.FC = () => {
 
               {/* Compact Community Pulse Snapshot Trigger */}
               {showCommunityFeed && (
-                <div className="bg-surface-card rounded-2xl border border-border-subtle p-4 shadow-xs space-y-3">
+                <div className="bg-surface-card rounded-2xl border border-border-subtle p-4 card-elevated space-y-3">
                   <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
                     <div className="flex items-center gap-2">
-                      <Radio size={14} className="text-primary-lime animate-pulse" />
+                      <Radio size={14} className="text-primary-lime" />
                       <h4 className="font-display text-xs font-bold uppercase tracking-wider text-text-primary">
                         Community Activity
                       </h4>
@@ -733,15 +745,26 @@ export const Home: React.FC = () => {
         />
 
         {/* 9. DETAILED FILTER MODAL SHEET */}
-        {showFilterModal && (
-          <div
-            id="filter-modal-backdrop"
-            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn"
-          >
-            <div
-              id="filter-modal-content"
-              className="bg-surface-card border border-border-subtle rounded-3xl max-w-md w-full p-5 space-y-4 text-text-primary relative shadow-2xl max-h-[90vh] overflow-y-auto"
+        <AnimatePresence>
+          {showFilterModal && (
+            <motion.div
+              id="filter-modal-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              onClick={() => setShowFilterModal(false)}
+              className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
             >
+              <motion.div
+                id="filter-modal-content"
+                initial={{ opacity: 0, scale: 0.95, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                transition={MODAL_SPRING}
+                onClick={(e) => e.stopPropagation()}
+                className="bg-surface-card border border-border-subtle rounded-3xl max-w-md w-full p-5 space-y-4 text-text-primary relative shadow-2xl max-h-[90vh] overflow-y-auto"
+              >
               <div className="flex items-center justify-between border-b border-border-subtle pb-3">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-xl bg-primary-lime/15 text-primary-lime flex items-center justify-center border border-primary-lime/30">
@@ -870,52 +893,63 @@ export const Home: React.FC = () => {
                   id="filter-modal-apply-btn"
                   type="button"
                   onClick={() => setShowFilterModal(false)}
-                  className="flex-1 h-11 rounded-full bg-primary-lime hover:bg-[#96E600] text-accent-text text-xs font-black transition-colors shadow-xs cursor-pointer"
+                  className="flex-1 h-11 rounded-full bg-primary-lime hover:bg-[#96E600] text-accent-text text-xs font-black btn-premium-cta cursor-pointer"
                 >
                   Show {filteredPitches.length} Pitches
                 </button>
               </div>
-            </div>
-          </div>
-        )}
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Live Community Activity Pop-up Modal */}
-        {showCommunityFeed && showActivityModal && (
-          <div
-            id="community-activity-modal-backdrop"
-            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-fadeIn"
-            onClick={() => setShowActivityModal(false)}
-          >
-            <div
-              id="community-activity-modal-content"
-              className="bg-surface-card border border-border-subtle rounded-3xl max-w-2xl w-full p-4 sm:p-6 text-text-primary relative shadow-2xl max-h-[92vh] overflow-y-auto space-y-4"
-              onClick={(e) => e.stopPropagation()}
+        <AnimatePresence>
+          {showCommunityFeed && showActivityModal && (
+            <motion.div
+              id="community-activity-modal-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
+              onClick={() => setShowActivityModal(false)}
             >
-              <div className="flex items-center justify-between border-b border-border-subtle pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-primary-lime/15 text-primary-lime flex items-center justify-center border border-primary-lime/30">
-                    <Radio size={16} className="text-primary-lime animate-pulse" />
+              <motion.div
+                id="community-activity-modal-content"
+                initial={{ opacity: 0, scale: 0.95, y: 14 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 10 }}
+                transition={MODAL_SPRING}
+                className="bg-surface-card border border-border-subtle rounded-3xl max-w-2xl w-full p-4 sm:p-6 text-text-primary relative shadow-2xl max-h-[92vh] overflow-y-auto space-y-4"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between border-b border-border-subtle pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-primary-lime/15 text-primary-lime flex items-center justify-center border border-primary-lime/30">
+                      <Radio size={16} className="text-primary-lime" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm sm:text-base font-black text-text-primary">
+                        Community Activity &amp; Live Scores
+                      </h3>
+                      <p className="text-[11px] text-text-secondary">Kampala grassroot football pulse</p>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="text-sm sm:text-base font-black text-text-primary">
-                      Community Activity &amp; Live Scores
-                    </h3>
-                    <p className="text-[11px] text-text-secondary">Kampala grassroot football pulse</p>
-                  </div>
+                  <button
+                    id="community-activity-modal-close-btn"
+                    onClick={() => setShowActivityModal(false)}
+                    className="w-8 h-8 rounded-full hover:bg-surface-raised flex items-center justify-center text-text-tertiary hover:text-text-primary transition-colors cursor-pointer"
+                  >
+                    <X size={16} />
+                  </button>
                 </div>
-                <button
-                  id="community-activity-modal-close-btn"
-                  onClick={() => setShowActivityModal(false)}
-                  className="w-8 h-8 rounded-full hover:bg-surface-raised flex items-center justify-center text-text-tertiary hover:text-text-primary transition-colors cursor-pointer"
-                >
-                  <X size={16} />
-                </button>
-              </div>
 
-              <ActivityFeed onSelectSlot={handleOpenQuickBooking} />
-            </div>
-          </div>
-        )}
+                <ActivityFeed onSelectSlot={handleOpenQuickBooking} />
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     );
   };

@@ -15,9 +15,8 @@ import {
   Shield,
   ArrowLeft,
   Building2,
-  Settings,
-  CalendarCheck,
-  Wallet
+  Loader2,
+  AlertCircle,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -27,6 +26,9 @@ export const OwnerProfile: React.FC = () => {
   const { user, userProfile, updateProfile, isOwner } = useUser();
   const navigate = useNavigate();
   const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [avatarError, setAvatarError] = useState(false);
   const [formData, setFormData] = useState({
@@ -72,38 +74,62 @@ export const OwnerProfile: React.FC = () => {
   }, [isOwner]);
 
   const handleSave = async () => {
-    await updateProfile({
-      name: formData.name,
-      phone: formData.phone,
-    });
-    setIsEditing(false);
+    if (isSaving) return;
+    setIsSaving(true);
+    setFeedback(null);
+    try {
+      await updateProfile({
+        name: formData.name.trim(),
+        phone: formData.phone.trim(),
+      });
+      setIsEditing(false);
+      setFeedback({ type: "success", text: "Manager profile updated." });
+    } catch (err: any) {
+      console.error("Failed to update manager profile:", err);
+      setFeedback({
+        type: "error",
+        text: err?.message || "Could not save profile changes. Please try again.",
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      try {
-        // Resize avatar with compressImage before saving.
-        // This is the only place where a small data URL may be stored; users collection avatar field.
-        const compressedBlob = await compressImage(file, {
-          maxDimension: 256,
-          maxBytes: 40000,
-          quality: 0.75,
-          minQuality: 0.5,
-        });
+    if (!file) return;
+    setUploadingAvatar(true);
+    setFeedback(null);
+    try {
+      // Resize avatar with compressImage before saving.
+      // This is the only place where a small data URL may be stored; users collection avatar field.
+      const compressedBlob = await compressImage(file, {
+        maxDimension: 256,
+        maxBytes: 40000,
+        quality: 0.75,
+        minQuality: 0.5,
+      });
+      const dataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onloadend = () => {
-          if (typeof reader.result === 'string') {
-            setAvatarError(false);
-            updateProfile({ avatar: reader.result });
-          }
+          if (typeof reader.result === "string") resolve(reader.result);
+          else reject(new Error("Could not read compressed image."));
         };
+        reader.onerror = () => reject(new Error("Could not read image file."));
         reader.readAsDataURL(compressedBlob);
-      } catch (err: any) {
-        console.error("Avatar compression error:", err);
-      } finally {
-        e.target.value = "";
-      }
+      });
+      setAvatarError(false);
+      await updateProfile({ avatar: dataUrl });
+      setFeedback({ type: "success", text: "Profile photo updated." });
+    } catch (err: any) {
+      console.error("Avatar update error:", err);
+      setFeedback({
+        type: "error",
+        text: err?.message || "Could not update profile photo. Please use a JPG, PNG, or WebP image.",
+      });
+    } finally {
+      setUploadingAvatar(false);
+      e.target.value = "";
     }
   };
 
@@ -112,11 +138,36 @@ export const OwnerProfile: React.FC = () => {
       <div className="min-h-full bg-app-base text-text-primary font-sans p-3 sm:p-4 md:p-6 max-w-4xl mx-auto pb-24 animate-fadeIn">
         {/* Navigation */}
         <button
-          onClick={() => navigate('/owner')}
+          type="button"
+          onClick={() => navigate('/owner?tab=Today')}
           className="inline-flex items-center text-xs font-bold text-text-secondary hover:text-text-primary transition-colors mb-4 cursor-pointer"
         >
-          <ArrowLeft size={14} className="mr-1.5" /> Back to Dashboard
+          <ArrowLeft size={14} className="mr-1.5" /> Back to Operations Desk
         </button>
+
+        {feedback && (
+          <div
+            role={feedback.type === "error" ? "alert" : "status"}
+            className={`mb-4 p-3.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${
+              feedback.type === "success"
+                ? "bg-status-success-tint border-status-success/40 text-status-success"
+                : "bg-status-error-tint border-status-error/40 text-status-error"
+            }`}
+          >
+            <span className="flex items-center gap-2">
+              {feedback.type === "success" ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
+              {feedback.text}
+            </span>
+            <button
+              type="button"
+              onClick={() => setFeedback(null)}
+              aria-label="Dismiss notice"
+              className="p-1 rounded-md hover:bg-black/10 cursor-pointer"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
 
         {/* Profile Card */}
         <div className="bg-surface-card rounded-2xl border border-border-subtle overflow-hidden shadow-sm">
@@ -137,23 +188,27 @@ export const OwnerProfile: React.FC = () => {
                       <img
                         src={userProfile.avatar}
                         alt="Profile"
+                        referrerPolicy="no-referrer"
                         className="w-full h-full object-cover"
                         onError={() => setAvatarError(true)}
                       />
                     )}
                   </div>
                   <button
+                    type="button"
+                    disabled={uploadingAvatar}
                     onClick={() => fileInputRef.current?.click()}
-                    className="absolute -bottom-1.5 -right-1.5 w-8 h-8 bg-primary-lime text-accent-text rounded-xl flex items-center justify-center shadow-md hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+                    className="absolute -bottom-1.5 -right-1.5 w-9 h-9 bg-cta-bg text-cta-text rounded-xl flex items-center justify-center shadow-md hover:scale-105 active:scale-95 transition-transform cursor-pointer disabled:opacity-60"
                     title="Change Photo"
+                    aria-label="Change profile photo"
                   >
-                    <Camera size={15} />
+                    {uploadingAvatar ? <Loader2 size={15} className="animate-spin" /> : <Camera size={15} />}
                   </button>
                   <input
                     type="file"
                     ref={fileInputRef}
                     className="hidden"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     onChange={handlePhotoUpload}
                   />
                 </div>
@@ -230,17 +285,21 @@ export const OwnerProfile: React.FC = () => {
 
                 <div className="flex gap-2.5 pt-2">
                   <button
+                    type="button"
+                    disabled={isSaving}
                     onClick={() => setIsEditing(false)}
-                    className="px-4 py-2.5 rounded-xl text-xs font-bold text-text-secondary bg-surface-raised hover:bg-border-subtle transition-colors cursor-pointer"
+                    className="min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold text-text-secondary bg-surface-raised hover:bg-border-subtle transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
+                    type="button"
+                    disabled={isSaving}
                     onClick={handleSave}
-                    className="px-5 py-2.5 rounded-xl text-xs font-bold text-accent-text bg-primary-lime hover:bg-[#96E600] shadow-sm flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+                    className="min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-bold text-cta-text bg-cta-bg hover:bg-cta-bg-hover shadow-sm flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:opacity-60"
                   >
-                    <Save size={15} />
-                    <span>Save Changes</span>
+                    {isSaving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+                    <span>{isSaving ? "Saving..." : "Save Changes"}</span>
                   </button>
                 </div>
               </div>
@@ -288,12 +347,13 @@ export const OwnerProfile: React.FC = () => {
                   <span>Linked Business Profile</span>
                 </h2>
                 <p className="text-xs text-text-secondary mt-0.5">
-                  Operating entity linked to your pitch revenue payouts.
+                  Operating details and Mobile Money numbers shown to players during checkout.
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => navigate('/owner?tab=Settings')}
-                className="text-xs font-bold text-[#38BDF8] hover:underline"
+                className="text-xs font-bold text-[#38BDF8] hover:underline cursor-pointer shrink-0"
               >
                 Edit in Settings
               </button>
@@ -311,9 +371,9 @@ export const OwnerProfile: React.FC = () => {
 
               <div className="p-3.5 bg-surface-raised rounded-xl border border-border-subtle">
                 <span className="text-[10px] font-bold text-text-tertiary uppercase block">
-                  Mobile Money Payout
+                  Direct MoMo Number
                 </span>
-                <span className="text-xs font-bold text-text-primary mt-1 block">
+                <span className="text-xs font-bold text-text-primary mt-1 block tabular-nums">
                   {businessProfile?.paymentDetails?.mtnNumber || businessProfile?.mobileMoneyNumber || "Configured in Settings"}
                 </span>
               </div>
@@ -322,7 +382,7 @@ export const OwnerProfile: React.FC = () => {
                 <span className="text-[10px] font-bold text-text-tertiary uppercase block">
                   Operating Window
                 </span>
-                <span className="text-xs font-bold text-text-primary mt-1 block">
+                <span className="text-xs font-bold text-text-primary mt-1 block tabular-nums">
                   {businessProfile?.operatingHours?.open || "07:00"} – {businessProfile?.operatingHours?.close || "23:00"}
                 </span>
               </div>
@@ -333,32 +393,36 @@ export const OwnerProfile: React.FC = () => {
         {/* Quick Portal Navigation Shortcuts */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
           <button
+            type="button"
             onClick={() => navigate('/owner?tab=Today')}
             className="p-3.5 bg-surface-card rounded-xl border border-border-subtle hover:border-border-prominent text-center transition-all cursor-pointer shadow-xs"
           >
-            <span className="text-xs font-bold text-text-primary block">Today</span>
-            <span className="text-[10px] text-text-tertiary">Live Slots</span>
+            <span className="text-xs font-bold text-text-primary block">Operations Desk</span>
+            <span className="text-[10px] text-text-tertiary">Pending &amp; Slots</span>
           </button>
           <button
+            type="button"
             onClick={() => navigate('/owner?tab=Bookings')}
             className="p-3.5 bg-surface-card rounded-xl border border-border-subtle hover:border-border-prominent text-center transition-all cursor-pointer shadow-xs"
           >
-            <span className="text-xs font-bold text-text-primary block">Bookings</span>
-            <span className="text-[10px] text-text-tertiary">Confirmations</span>
+            <span className="text-xs font-bold text-text-primary block">Bookings Log</span>
+            <span className="text-[10px] text-text-tertiary">Full History</span>
           </button>
           <button
+            type="button"
             onClick={() => navigate('/owner/pitches')}
             className="p-3.5 bg-surface-card rounded-xl border border-border-subtle hover:border-border-prominent text-center transition-all cursor-pointer shadow-xs"
           >
             <span className="text-xs font-bold text-text-primary block">Facilities</span>
-            <span className="text-[10px] text-text-tertiary">Manage Turf</span>
+            <span className="text-[10px] text-text-tertiary">Manage Pitches</span>
           </button>
           <button
+            type="button"
             onClick={() => navigate('/owner?tab=Finances')}
             className="p-3.5 bg-surface-card rounded-xl border border-border-subtle hover:border-border-prominent text-center transition-all cursor-pointer shadow-xs"
           >
             <span className="text-xs font-bold text-text-primary block">Finances</span>
-            <span className="text-[10px] text-text-tertiary">Payouts & MoMo</span>
+            <span className="text-[10px] text-text-tertiary">Direct MoMo</span>
           </button>
         </div>
       </div>

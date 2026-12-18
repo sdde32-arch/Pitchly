@@ -1,7 +1,9 @@
 import React, { useEffect, useState, useMemo } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Booking, BookingStatus, PaymentMethod, ReportTargetType } from "../../types";
 import { formatCutoffLabel, formatKampalaTime } from "../../utils/paymentCutoff";
 import { bookingService } from "../../services/bookingService";
+import { TAB_SPRING } from "../../utils/motion";
 
 export const isBookingStale = (booking: Booking): boolean => {
   if (bookingService.isPaymentCutoffPassed(booking)) {
@@ -249,7 +251,9 @@ export const BookingManager: React.FC = () => {
     setBookings(data);
   };
 
+  const prefersReducedMotion = useReducedMotion();
   const [justConfirmedId, setJustConfirmedId] = useState<string | null>(null);
+  const [exitActionById, setExitActionById] = useState<Record<string, "approved" | "rejected">>({});
 
   const handleAction = async (
     booking: Booking,
@@ -302,6 +306,12 @@ export const BookingManager: React.FC = () => {
     try {
       const previousStatus = previousBooking.status;
 
+      if (action === "CONFIRMED") {
+        setExitActionById((prev) => ({ ...prev, [booking.id]: "approved" }));
+      } else if (action === "REJECTED" || action === "CANCELLED") {
+        setExitActionById((prev) => ({ ...prev, [booking.id]: "rejected" }));
+      }
+
       // Optimistic update immediately for zero-lag UI response
       setBookings((prev) =>
         prev.map((b) => (b.id === booking.id ? { ...b, ...updates } : b)),
@@ -336,13 +346,13 @@ export const BookingManager: React.FC = () => {
       if (action === "CONFIRMED") {
         setToast({
           type: "success",
-          title: "Booking Confirmed! ⚽",
+          title: "Booking Confirmed",
           message: `Match for ${booking.userName || "Player"} on ${booking.date} (${booking.time}) is confirmed.`
         });
       } else if (action === "CHECKED_IN") {
         setToast({
           type: "success",
-          title: "Player Checked In! 🎟️",
+          title: "Player Checked In",
           message: `${booking.userName || "Player"} is checked in for the match.`
         });
       } else {
@@ -385,7 +395,7 @@ export const BookingManager: React.FC = () => {
       await bookingService.update(booking.id, updates);
       setToast({
         type: "success",
-        title: "Payment Received! 💰",
+        title: "Payment Received",
         message: `Marked booking for ${booking.userName || "Player"} as PAID.`
       });
     } catch (e: any) {
@@ -431,6 +441,7 @@ export const BookingManager: React.FC = () => {
       const bAny = booking as any;
       const totalAmount = Number(bAny.totalAmount || bAny.totalPrice || booking.price || 0);
       const balanceDue = bAny.balanceDue ?? totalAmount;
+      setExitActionById((prev) => ({ ...prev, [booking.id]: "approved" }));
       setBookings((prev) =>
         prev.map((b) => (b.id === booking.id ? {
           ...b,
@@ -443,7 +454,7 @@ export const BookingManager: React.FC = () => {
       );
       setToast({
         type: "success",
-        title: "Reservation Confirmed! ⚽",
+        title: "Reservation Confirmed",
         message: `Reservation for ${booking.userName || "Player"} on ${booking.date} (${booking.time}) is confirmed.`
       });
     } catch (err: any) {
@@ -534,29 +545,45 @@ export const BookingManager: React.FC = () => {
       )}
 
       {/* Top Segmented Header View Switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface-card border border-border-subtle p-2 sm:p-2.5 rounded-2xl shadow-sm">
-        <div className="flex items-center gap-1.5 p-1 bg-surface-raised rounded-xl w-full sm:w-auto">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface-card border border-border-subtle p-2 sm:p-2.5 rounded-2xl card-elevated">
+        <div className="flex items-center gap-1 p-1 bg-surface-raised rounded-xl border border-border-subtle/80 tab-track-premium w-full sm:w-auto">
           <button
             onClick={() => setViewMode("bookings")}
-            className={`flex-1 sm:flex-initial px-4 h-9 text-xs font-extrabold rounded-lg transition-all text-center select-none active:scale-95 cursor-pointer flex items-center justify-center ${
+            className={`relative flex-1 sm:flex-initial px-4 h-9 text-xs font-extrabold rounded-lg transition-colors text-center select-none active:scale-[0.98] cursor-pointer flex items-center justify-center ${
               viewMode === "bookings"
-                ? "bg-primary-lime text-black shadow-sm"
+                ? "text-black"
                 : "text-text-secondary hover:text-text-primary"
             }`}
           >
-            Match Bookings
+            {viewMode === "bookings" && (
+              <motion.span
+                layoutId="owner-bm-viewmode"
+                transition={TAB_SPRING}
+                aria-hidden="true"
+                className="absolute inset-0 rounded-lg bg-primary-lime tab-active-lime-shadow pointer-events-none"
+              />
+            )}
+            <span className="relative z-10">Match Bookings</span>
           </button>
           <button
             onClick={() => setViewMode("payments")}
-            className={`flex-1 sm:flex-initial px-4 h-9 text-xs font-extrabold rounded-lg transition-all text-center select-none active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 ${
+            className={`relative flex-1 sm:flex-initial px-4 h-9 text-xs font-extrabold rounded-lg transition-colors text-center select-none active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5 ${
               viewMode === "payments"
-                ? "bg-primary-lime text-black shadow-sm"
+                ? "text-black"
                 : "text-text-secondary hover:text-text-primary"
             }`}
           >
-            <span>Payment Records</span>
+            {viewMode === "payments" && (
+              <motion.span
+                layoutId="owner-bm-viewmode"
+                transition={TAB_SPRING}
+                aria-hidden="true"
+                className="absolute inset-0 rounded-lg bg-primary-lime tab-active-lime-shadow pointer-events-none"
+              />
+            )}
+            <span className="relative z-10">Payment Records</span>
             {screenshotSubmittedBookings.length > 0 && (
-              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+              <span className={`relative z-10 px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
                 viewMode === "payments" ? "bg-black text-primary-lime" : "bg-[#38BDF8] text-white"
               }`}>
                 {screenshotSubmittedBookings.length}
@@ -622,27 +649,27 @@ export const BookingManager: React.FC = () => {
         <div className="space-y-4 sm:space-y-6">
           {/* Quick Metrics Bar: 1 col on mobile, 3 cols on tablet/desktop */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
-            <div className="bg-surface-card rounded-2xl p-4 sm:p-5 text-center border border-border-subtle shadow-sm flex sm:flex-col items-center justify-between sm:justify-center">
+            <div className="bg-surface-card rounded-2xl p-4 sm:p-5 text-center border border-border-subtle card-premium-hover flex sm:flex-col items-center justify-between sm:justify-center">
               <p className="text-[10px] sm:text-[11px] font-bold text-text-secondary uppercase tracking-wider order-1 sm:order-2 sm:mt-1">
                 Pending Bookings
               </p>
-              <p className="text-xl sm:text-2xl font-black text-[#38BDF8] order-2 sm:order-1">
+              <p className="text-xl sm:text-2xl font-black text-[#38BDF8] order-2 sm:order-1 tabular-nums">
                 {bookings.filter((b) => b.status === "PENDING" || b.status === BookingStatus.PENDING_PAYMENT).length}
               </p>
             </div>
-            <div className="bg-surface-card rounded-2xl p-4 sm:p-5 text-center border border-border-subtle shadow-sm flex sm:flex-col items-center justify-between sm:justify-center">
+            <div className="bg-surface-card rounded-2xl p-4 sm:p-5 text-center border border-border-subtle card-premium-hover flex sm:flex-col items-center justify-between sm:justify-center">
               <p className="text-[10px] sm:text-[11px] font-bold text-text-secondary uppercase tracking-wider order-1 sm:order-2 sm:mt-1">
                 Confirmed Matches
               </p>
-              <p className="text-xl sm:text-2xl font-black text-[#22C55E] order-2 sm:order-1">
+              <p className="text-xl sm:text-2xl font-black text-[#22C55E] order-2 sm:order-1 tabular-nums">
                 {bookings.filter((b) => b.status === "CONFIRMED" || b.status === "CHECKED_IN").length}
               </p>
             </div>
-            <div className="bg-surface-card rounded-2xl p-4 sm:p-5 text-center border border-border-subtle shadow-sm flex sm:flex-col items-center justify-between sm:justify-center">
+            <div className="bg-surface-card rounded-2xl p-4 sm:p-5 text-center border border-border-subtle card-premium-hover flex sm:flex-col items-center justify-between sm:justify-center">
               <p className="text-[10px] sm:text-[11px] font-bold text-text-secondary uppercase tracking-wider order-1 sm:order-2 sm:mt-1">
                 Cancelled / Rejected
               </p>
-              <p className="text-xl sm:text-2xl font-black text-[#EF4444] order-2 sm:order-1">
+              <p className="text-xl sm:text-2xl font-black text-[#EF4444] order-2 sm:order-1 tabular-nums">
                 {bookings.filter((b) => b.status === "CANCELLED" || b.status === "REJECTED").length}
               </p>
             </div>
@@ -651,7 +678,7 @@ export const BookingManager: React.FC = () => {
           {/* Search & Filter Bar */}
           <div className="flex flex-col md:flex-row gap-3 justify-between">
             {/* Filter Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+            <div className="flex items-center gap-1 p-1 bg-surface-raised/85 border border-border-subtle rounded-xl tab-track-premium overflow-x-auto no-scrollbar">
               {(
                 [
                   "ALL",
@@ -661,19 +688,32 @@ export const BookingManager: React.FC = () => {
                   "PAYMENT_REVIEWS",
                   "CANCELLED",
                 ] as const
-              ).map((f) => (
-                <button
-                  key={f}
-                  onClick={() => setFilter(f)}
-                  className={`px-3.5 h-9 text-xs font-bold rounded-lg transition-all whitespace-nowrap cursor-pointer active:scale-95 ${
-                    filter === f 
-                      ? "bg-primary-lime text-black font-extrabold shadow-sm" 
-                      : "bg-surface-card text-text-secondary hover:text-text-primary border border-border-subtle"
-                  }`}
-                >
-                  {f === "PAYMENT_REVIEWS" ? "Payment Reviews" : f.charAt(0) + f.slice(1).toLowerCase()}
-                </button>
-              ))}
+              ).map((f) => {
+                const isActive = filter === f;
+                return (
+                  <button
+                    key={f}
+                    onClick={() => setFilter(f)}
+                    className={`relative px-3.5 h-8 text-xs font-bold rounded-lg transition-colors whitespace-nowrap cursor-pointer active:scale-[0.98] ${
+                      isActive
+                        ? "text-black font-extrabold"
+                        : "text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="owner-bm-filter"
+                        transition={TAB_SPRING}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-lg bg-primary-lime tab-active-lime-shadow pointer-events-none"
+                      />
+                    )}
+                    <span className="relative z-10">
+                      {f === "PAYMENT_REVIEWS" ? "Payment Reviews" : f.charAt(0) + f.slice(1).toLowerCase()}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
             {/* Search Input */}
@@ -713,46 +753,100 @@ export const BookingManager: React.FC = () => {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4.5">
-              {filtered.map((booking) => {
-                const isConfirmed = booking.status === "CONFIRMED" || booking.status === "CHECKED_IN";
-                const isPending = booking.status === "PENDING" || booking.status === BookingStatus.PENDING_PAYMENT;
-                const isCancelled = booking.status === "CANCELLED" || booking.status === "REJECTED";
-                const isPaymentReview = booking.status === BookingStatus.PAYMENT_SUBMITTED;
-                const isTentative = booking.status === BookingStatus.TENTATIVE;
-                const isHoldExpired = isTentative && bookingService.isHoldExpired(booking);
-                const isStale = isBookingStale(booking);
-                const isOpenTentative = isTentative && !isHoldExpired && !isStale;
-                const hasConflict = conflictingBookingIds.has(booking.id);
-                const isJustConfirmed = justConfirmedId === booking.id;
-                const bookingRef = (booking.id || "").slice(-6).toUpperCase();
-                const playerDisplayName = booking.userName || (booking as any).playerName || "Player";
-                const playerPhoneNum = booking.playerPhone || (booking as any).userPhone;
-                const playerEmailAddr = booking.playerEmail || (booking as any).userEmail;
-                const isExpanded = expandedBookingId === booking.id;
+            <div className="relative overflow-x-hidden grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4.5">
+              <AnimatePresence mode="popLayout" initial={false} custom={exitActionById}>
+                {filtered.map((booking) => {
+                  const isConfirmed = booking.status === "CONFIRMED" || booking.status === "CHECKED_IN";
+                  const isPending = booking.status === "PENDING" || booking.status === BookingStatus.PENDING_PAYMENT;
+                  const isCancelled = booking.status === "CANCELLED" || booking.status === "REJECTED";
+                  const isPaymentReview = booking.status === BookingStatus.PAYMENT_SUBMITTED;
+                  const isTentative = booking.status === BookingStatus.TENTATIVE;
+                  const isHoldExpired = isTentative && bookingService.isHoldExpired(booking);
+                  const isStale = isBookingStale(booking);
+                  const isOpenTentative = isTentative && !isHoldExpired && !isStale;
+                  const hasConflict = conflictingBookingIds.has(booking.id);
+                  const isJustConfirmed = justConfirmedId === booking.id;
+                  const bookingRef = (booking.id || "").slice(-6).toUpperCase();
+                  const playerDisplayName = booking.userName || (booking as any).playerName || "Player";
+                  const playerPhoneNum = booking.playerPhone || (booking as any).userPhone;
+                  const playerEmailAddr = booking.playerEmail || (booking as any).userEmail;
+                  const isExpanded = expandedBookingId === booking.id;
 
-                // Determine formatted date
-                const formattedDateStr = (() => {
-                  try {
-                    return formatBookingDate(booking.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-                  } catch (e) {
-                    return booking.date || "Match Date";
-                  }
-                })();
+                  // Determine formatted date
+                  const formattedDateStr = (() => {
+                    try {
+                      return formatBookingDate(booking.date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+                    } catch (e) {
+                      return booking.date || "Match Date";
+                    }
+                  })();
 
-                return (
-                  <div
-                    key={booking.id}
-                    className={`bg-surface-card rounded-2xl p-4 sm:p-5 border transition-all duration-300 shadow-sm flex flex-col justify-between gap-3.5 relative overflow-hidden ${
-                      isJustConfirmed
-                        ? "border-[#22C55E] ring-2 ring-[#22C55E]/40 bg-[#22C55E]/5 shadow-lg shadow-[#22C55E]/10"
-                        : isPending
-                        ? "border-primary-lime/40 hover:border-primary-lime/70 shadow-sm shadow-primary-lime/5"
-                        : isConfirmed
-                        ? "border-[#22C55E]/30 hover:border-[#22C55E]/50"
-                        : "border-border-subtle hover:border-border-prominent"
-                    }`}
-                  >
+                  return (
+                    <motion.div
+                      key={booking.id}
+                      layout="position"
+                      custom={exitActionById}
+                      variants={{
+                        initial: {
+                          opacity: 0,
+                          y: prefersReducedMotion ? 0 : 10,
+                          scale: prefersReducedMotion ? 1 : 0.985,
+                        },
+                        animate: {
+                          opacity: 1,
+                          x: 0,
+                          y: 0,
+                          scale: 1,
+                        },
+                        exit: (actionsMap: Record<string, "approved" | "rejected">) => {
+                          const action = actionsMap?.[booking.id];
+                          if (prefersReducedMotion) {
+                            return { opacity: 0, transition: { duration: 0.12 } };
+                          }
+                          if (action === "approved") {
+                            return {
+                              opacity: 0,
+                              x: 36,
+                              scale: 0.96,
+                              transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+                            };
+                          }
+                          if (action === "rejected") {
+                            return {
+                              opacity: 0,
+                              x: -36,
+                              scale: 0.96,
+                              transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+                            };
+                          }
+                          return {
+                            opacity: 0,
+                            scale: 0.97,
+                            transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },
+                          };
+                        },
+                      }}
+                      initial="initial"
+                      animate="animate"
+                      exit="exit"
+                      transition={{
+                        layout: prefersReducedMotion
+                          ? { duration: 0.01 }
+                          : { type: "spring", stiffness: 420, damping: 34, mass: 0.85 },
+                        opacity: { duration: 0.2 },
+                        y: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
+                        scale: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
+                      }}
+                      className={`bg-surface-card rounded-2xl p-4 sm:p-5 border transition-colors duration-300 shadow-sm flex flex-col justify-between gap-3.5 relative overflow-hidden ${
+                        isJustConfirmed
+                          ? "border-[#22C55E] ring-2 ring-[#22C55E]/40 bg-[#22C55E]/5 shadow-lg shadow-[#22C55E]/10"
+                          : isPending
+                          ? "border-primary-lime/40 hover:border-primary-lime/70 shadow-sm shadow-primary-lime/5"
+                          : isConfirmed
+                          ? "border-[#22C55E]/30 hover:border-[#22C55E]/50"
+                          : "border-border-subtle hover:border-border-prominent"
+                      }`}
+                    >
                     {/* Top Accent Strip for Pending Approvals */}
                     {isPending && (
                       <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary-lime via-[#38BDF8] to-primary-lime" />
@@ -761,11 +855,8 @@ export const BookingManager: React.FC = () => {
                     {/* Header: Player Info, Booking Ref & Status Badge */}
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="relative shrink-0">
-                          <div className="w-12 h-12 bg-surface-raised rounded-2xl flex items-center justify-center border border-border-subtle text-primary-lime font-black text-base shadow-xs">
-                            {playerDisplayName.charAt(0).toUpperCase()}
-                          </div>
-                          <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-[#22C55E] rounded-full border-2 border-surface-card" />
+                        <div className="w-11 h-11 bg-surface-raised rounded-xl flex items-center justify-center border border-border-subtle text-primary-lime font-black text-base shrink-0">
+                          {playerDisplayName.charAt(0).toUpperCase()}
                         </div>
 
                         <div className="min-w-0">
@@ -773,9 +864,6 @@ export const BookingManager: React.FC = () => {
                             <p className="text-sm sm:text-base font-extrabold text-text-primary truncate">
                               {playerDisplayName}
                             </p>
-                            <span className="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-primary-lime/15 text-primary-lime border border-primary-lime/20 shrink-0">
-                              Booker
-                            </span>
                           </div>
 
                           <div className="flex items-center gap-2 mt-0.5 text-xs text-text-secondary flex-wrap">
@@ -889,11 +977,11 @@ export const BookingManager: React.FC = () => {
                             {booking.status === BookingStatus.TENTATIVE || (isConfirmed && (booking as any).bookingTier === 'TENTATIVE') ? "Due at Pitch" : "Total Fee"}
                           </span>
                           <div className="flex items-baseline justify-end gap-1 mt-0.5">
-                            <span className="text-sm sm:text-base font-black text-primary-lime font-display">
+                            <span className="text-sm sm:text-base font-black text-primary-lime font-display tabular-nums">
                               UGX {(((booking as any).balanceDue ?? ((booking as any).totalAmount || (booking as any).totalPrice || booking.price || 0))).toLocaleString()}
                             </span>
                           </div>
-                          <span className="text-[10px] text-text-tertiary font-medium block">
+                          <span className="text-[10px] text-text-tertiary font-medium block tabular-nums">
                             {booking.status === BookingStatus.TENTATIVE ? "Pay cash on arrival" : `UGX ${((booking.price || 0) / (booking.duration || 1)).toLocaleString()} / hr (${booking.duration || 1} hr)`}
                           </span>
                         </div>
@@ -943,14 +1031,16 @@ export const BookingManager: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Player Match Notes / Requirements */}
-                      <div className="pt-2 border-t border-border-subtle/50 text-[11px] text-text-secondary flex items-start gap-1.5">
-                        <Sparkles size={12} className="text-primary-lime shrink-0 mt-0.5" />
-                        <p className="line-clamp-2">
-                          <strong className="text-text-primary font-bold">Match Request:</strong>{" "}
-                          {(booking as any).notes || "Standard friendly match. Requested training bibs and 2 match balls at kickoff."}
-                        </p>
-                      </div>
+                      {/* Player Match Notes / Requirements (only shown when actually provided) */}
+                      {Boolean((booking as any).notes?.trim()) && (
+                        <div className="pt-2 border-t border-border-subtle/50 text-[11px] text-text-secondary flex items-start gap-1.5">
+                          <Sparkles size={12} className="text-primary-lime shrink-0 mt-0.5" />
+                          <p className="line-clamp-2">
+                            <strong className="text-text-primary font-bold">Player Note:</strong>{" "}
+                            {(booking as any).notes.trim()}
+                          </p>
+                        </div>
+                      )}
                     </div>
 
                     {/* Direct Player Contact & Messaging Bar */}
@@ -1216,9 +1306,10 @@ export const BookingManager: React.FC = () => {
                         )}
                       </div>
                     </div>
-                  </div>
-                );
-              })}
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
             </div>
           )}
         </div>
@@ -1324,12 +1415,38 @@ export const BookingManager: React.FC = () => {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-                {activeBucketBookings.map((booking) => (
-                  <div
-                    key={booking.id}
-                    className="bg-surface-card rounded-2xl p-4 border border-border-subtle hover:border-border-prominent transition-all shadow-sm space-y-3"
-                  >
+              <div className="relative overflow-x-hidden grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+                <AnimatePresence mode="popLayout" initial={false} custom={exitActionById}>
+                  {activeBucketBookings.map((booking) => (
+                    <motion.div
+                      key={booking.id}
+                      layout="position"
+                      custom={exitActionById}
+                      variants={{
+                        initial: { opacity: 0, y: prefersReducedMotion ? 0 : 8, scale: prefersReducedMotion ? 1 : 0.985 },
+                        animate: { opacity: 1, x: 0, y: 0, scale: 1 },
+                        exit: (actionsMap: Record<string, "approved" | "rejected">) => {
+                          const action = actionsMap?.[booking.id];
+                          if (prefersReducedMotion) return { opacity: 0, transition: { duration: 0.12 } };
+                          return {
+                            opacity: 0,
+                            x: action === "approved" ? 36 : action === "rejected" ? -36 : 0,
+                            scale: 0.96,
+                            transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+                          };
+                        },
+                      }}
+                      initial="initial"
+                      animate="animate"
+                      exit="exit"
+                      transition={{
+                        layout: prefersReducedMotion
+                          ? { duration: 0.01 }
+                          : { type: "spring", stiffness: 420, damping: 34, mass: 0.85 },
+                        opacity: { duration: 0.2 },
+                      }}
+                      className="bg-surface-card rounded-2xl p-4 border border-border-subtle hover:border-border-prominent transition-colors shadow-sm space-y-3"
+                    >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="w-10 h-10 bg-surface-raised rounded-xl flex items-center justify-center text-text-secondary shrink-0 border border-border-subtle">
@@ -1403,8 +1520,9 @@ export const BookingManager: React.FC = () => {
                         )}
                       </div>
                     </div>
-                  </div>
-                ))}
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
               </div>
             )}
           </div>
@@ -1560,6 +1678,7 @@ export const BookingManager: React.FC = () => {
                   setProcessingId(declineModalBooking.id);
                   try {
                     if (isUnpaidHold) {
+                      setExitActionById((prev) => ({ ...prev, [declineModalBooking.id]: "rejected" }));
                       await bookingService.declineUnpaidReservation(declineModalBooking as any, reasonToUse);
                       setBookings((prev) =>
                         prev.map((b) => (b.id === declineModalBooking.id ? { ...b, status: BookingStatus.REJECTED, rejectionReason: reasonToUse, updatedAt: new Date().toISOString() } : b))

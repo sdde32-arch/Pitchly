@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from "react";
+import { motion } from "motion/react";
+import { TAB_SPRING } from "../utils/motion";
 import { Layout } from "../components/Layout";
 import {
   Plus,
@@ -850,26 +852,53 @@ export const Teams: React.FC = () => {
           </div>
 
           {/* Tab Switcher */}
-          <div id="teams-tab-switcher" className="p-1 bg-surface-card rounded-2xl flex gap-1 border border-border-subtle scroll-mt-24 shadow-2xs">
+          <div
+            id="teams-tab-switcher"
+            role="tablist"
+            aria-label="Matches and Squads"
+            className="p-1 rounded-2xl tab-track-premium flex gap-1 scroll-mt-24"
+          >
             <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "MATCHES"}
               onClick={() => setActiveTab("MATCHES")}
-              className={`flex-1 py-2 rounded-xl text-xs font-bold tracking-wide transition-all cursor-pointer text-center ${
+              className={`relative flex-1 py-2 rounded-xl text-xs font-bold tracking-wide transition-colors cursor-pointer text-center whitespace-nowrap ${
                 activeTab === "MATCHES"
-                  ? "bg-primary-lime text-black shadow-xs font-black"
-                  : "text-text-secondary hover:text-text-primary hover:bg-surface-raised"
+                  ? "text-black font-black"
+                  : "text-text-secondary hover:text-text-primary"
               }`}
             >
-              Open Matches
+              {activeTab === "MATCHES" && (
+                <motion.span
+                  layoutId="teams-tab-pill"
+                  transition={TAB_SPRING}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-xl bg-primary-lime tab-active-lime-shadow pointer-events-none"
+                />
+              )}
+              <span className="relative z-10">Open Matches</span>
             </button>
             <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "TEAMS"}
               onClick={() => setActiveTab("TEAMS")}
-              className={`flex-1 py-2 rounded-xl text-xs font-bold tracking-wide transition-all cursor-pointer text-center ${
+              className={`relative flex-1 py-2 rounded-xl text-xs font-bold tracking-wide transition-colors cursor-pointer text-center whitespace-nowrap ${
                 activeTab === "TEAMS"
-                  ? "bg-primary-lime text-black shadow-xs font-black"
-                  : "text-text-secondary hover:text-text-primary hover:bg-surface-raised"
+                  ? "text-black font-black"
+                  : "text-text-secondary hover:text-text-primary"
               }`}
             >
-              My Squads
+              {activeTab === "TEAMS" && (
+                <motion.span
+                  layoutId="teams-tab-pill"
+                  transition={TAB_SPRING}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-xl bg-primary-lime tab-active-lime-shadow pointer-events-none"
+                />
+              )}
+              <span className="relative z-10">My Squads</span>
             </button>
           </div>
 

@@ -21,8 +21,8 @@ export const Card: React.FC<CardProps> = ({ accent, className = '', children, ..
     : 'text-text-primary';
   
   const borderClass = accent 
-    ? "border-primary-lime/30" 
-    : "border-border-subtle shadow-sm";
+    ? "border-primary-lime/30 card-elevated" 
+    : "border-border-subtle card-elevated";
 
   return (
     <div

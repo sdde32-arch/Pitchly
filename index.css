@@ -260,3 +260,86 @@ input:focus { outline: none; }
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   PREMIUM ELEVATION, DEPTH & TACTILE TAB SHADOW SYSTEM (LIGHT + DARK CALIBRATED)
+   ═══════════════════════════════════════════════════════════════════════════ */
+:root,
+html.light {
+  --shadow-tab-track: inset 0 1px 2px rgba(15, 23, 42, 0.06), inset 0 0 0 1px rgba(15, 23, 42, 0.03);
+  --shadow-tab-active: 0 1px 2px rgba(15, 23, 42, 0.08), 0 6px 14px -3px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --shadow-tab-active-lime: 0 2px 4px rgba(22, 163, 74, 0.18), 0 8px 18px -4px rgba(22, 163, 74, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --shadow-nav-active: 0 2px 6px rgba(0, 0, 0, 0.16), 0 8px 18px -6px rgba(22, 163, 74, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --shadow-card-elevated: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px -2px rgba(15, 23, 42, 0.06);
+  --shadow-card-hover: 0 4px 10px rgba(15, 23, 42, 0.06), 0 16px 32px -8px rgba(15, 23, 42, 0.13);
+  --shadow-cta-primary: 0 2px 4px rgba(22, 163, 74, 0.2), 0 8px 20px -4px rgba(22, 163, 74, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  --shadow-cta-primary-hover: 0 4px 8px rgba(22, 163, 74, 0.24), 0 12px 24px -4px rgba(22, 163, 74, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+html.dark {
+  --shadow-tab-track: inset 0 1px 3px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  --shadow-tab-active: 0 2px 6px rgba(0, 0, 0, 0.55), 0 8px 18px -4px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --shadow-tab-active-lime: 0 2px 6px rgba(0, 0, 0, 0.45), 0 8px 20px -4px rgba(168, 255, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+  --shadow-nav-active: 0 2px 8px rgba(0, 0, 0, 0.45), 0 8px 20px -6px rgba(168, 255, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --shadow-card-elevated: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 16px -4px rgba(0, 0, 0, 0.45);
+  --shadow-card-hover: 0 6px 16px rgba(0, 0, 0, 0.48), 0 18px 36px -8px rgba(0, 0, 0, 0.65);
+  --shadow-cta-primary: 0 2px 6px rgba(0, 0, 0, 0.4), 0 8px 20px -4px rgba(168, 255, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  --shadow-cta-primary-hover: 0 4px 10px rgba(0, 0, 0, 0.45), 0 12px 26px -4px rgba(168, 255, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+.tab-track-premium {
+  box-shadow: var(--shadow-tab-track);
+}
+
+.tab-active-shadow {
+  box-shadow: var(--shadow-tab-active);
+}
+
+.tab-active-lime-shadow {
+  box-shadow: var(--shadow-tab-active-lime);
+}
+
+.nav-active-shadow {
+  box-shadow: var(--shadow-nav-active);
+}
+
+.card-elevated {
+  box-shadow: var(--shadow-card-elevated);
+}
+
+.card-premium-hover {
+  box-shadow: var(--shadow-card-elevated);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease;
+}
+
+.card-premium-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.btn-premium-cta {
+  box-shadow: var(--shadow-cta-primary);
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms ease;
+}
+
+.btn-premium-cta:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-cta-primary-hover);
+}
+
+.btn-premium-cta:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-premium-hover:hover,
+  .btn-premium-cta:hover:not(:disabled),
+  .btn-premium-cta:active:not(:disabled) {
+    transform: none;
+  }
+}
+

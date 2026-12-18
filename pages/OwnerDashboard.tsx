@@ -32,6 +32,8 @@ import { useUser } from "../context/UserContext";
 import { useChatUnread } from "../context/ChatUnreadContext";
 import { bookingService } from "../services/bookingService";
 import { Booking } from "../types/firebase";
+import { AnimatePresence, motion } from "motion/react";
+import { TAB_SPRING, TAB_PANEL_TRANSITION, EASE_OUT_EXPO } from "../utils/motion";
 
 const SOUND_PREF_STORAGE_KEY = "pitchly_owner_booking_sound";
 
@@ -433,7 +435,7 @@ export const OwnerDashboard: React.FC = () => {
                   type="button"
                   data-tour="owner-new-pitch"
                   onClick={() => navigate("/owner/add-pitch")}
-                  className="min-h-[40px] px-3.5 sm:px-4 bg-primary-lime hover:bg-[#9BE900] text-[#0A1006] font-extrabold text-xs rounded-xl inline-flex items-center gap-1.5 transition-all cursor-pointer active:scale-[0.98] whitespace-nowrap shrink-0"
+                  className="min-h-[40px] px-3.5 sm:px-4 bg-primary-lime hover:bg-[#9BE900] text-[#0A1006] font-extrabold text-xs rounded-xl inline-flex items-center gap-1.5 cursor-pointer btn-premium-cta whitespace-nowrap shrink-0"
                 >
                   <Plus size={15} strokeWidth={2.6} />
                   <span>New Pitch</span>
@@ -443,60 +445,72 @@ export const OwnerDashboard: React.FC = () => {
 
             {/* Streamlined Primary Navigation Bar + Secondary Tools Dropdown */}
             <div className="flex items-center justify-between gap-3 border-t border-border-subtle/70 pt-2.5">
-              <div
-                data-tour="owner-tabs"
-                className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 -mx-1 px-1 flex-1 lg:flex-initial"
-              >
-                {primaryTabs.map((tab) => {
-                  const Icon = tab.icon;
-                  const isActive = activeTab === tab.id;
-                  const showWaitingBadge = tab.id === "Today" && waitingCount > 0;
-                  const showUnreadBadge = tab.id === "Messages" && unreadCount > 0;
+              <div className="flex items-center gap-2 flex-1 lg:flex-initial min-w-0">
+                <div
+                  data-tour="owner-tabs"
+                  className="flex items-center gap-1 overflow-x-auto no-scrollbar p-1 rounded-2xl bg-surface-raised/85 border border-border-subtle tab-track-premium flex-1 lg:flex-initial"
+                >
+                  {primaryTabs.map((tab) => {
+                    const Icon = tab.icon;
+                    const isActive = activeTab === tab.id;
+                    const showWaitingBadge = tab.id === "Today" && waitingCount > 0;
+                    const showUnreadBadge = tab.id === "Messages" && unreadCount > 0;
 
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      id={`owner-tab-${tab.id.toLowerCase()}`}
-                      onClick={() => handleTabChange(tab.id)}
-                      className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer select-none min-h-[38px] whitespace-nowrap ${
-                        isActive
-                          ? "bg-text-primary text-app-base font-extrabold"
-                          : "bg-surface-card text-text-secondary hover:bg-surface-raised hover:text-text-primary border border-border-subtle"
-                      }`}
-                    >
-                      <Icon
-                        size={14}
-                        strokeWidth={isActive ? 2.4 : 2}
-                        className={isActive ? "text-primary-lime" : "text-text-tertiary"}
-                      />
-                      <span className="hidden sm:inline">{tab.label}</span>
-                      <span className="sm:hidden">{tab.shortLabel}</span>
-
-                      {showWaitingBadge && (
-                        <span
-                          aria-label={`${waitingCount} pending bookings`}
-                          className={`ml-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md text-[11px] font-extrabold tabular-nums leading-none ${
-                            isActive
-                              ? "bg-primary-lime text-[#0A1006]"
-                              : "bg-amber-500/20 text-amber-600 dark:text-amber-400"
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        id={`owner-tab-${tab.id.toLowerCase()}`}
+                        onClick={() => handleTabChange(tab.id)}
+                        className={`relative inline-flex items-center gap-1.5 px-3 sm:px-3.5 rounded-xl text-xs font-bold transition-colors shrink-0 cursor-pointer select-none min-h-[36px] whitespace-nowrap active:scale-[0.98] ${
+                          isActive
+                            ? "text-app-base font-extrabold"
+                            : "text-text-secondary hover:text-text-primary hover:bg-surface-card/60"
+                        }`}
+                      >
+                        {isActive && (
+                          <motion.span
+                            layoutId="owner-top-tab-pill"
+                            transition={TAB_SPRING}
+                            aria-hidden="true"
+                            className="absolute inset-0 rounded-xl bg-text-primary tab-active-shadow pointer-events-none"
+                          />
+                        )}
+                        <Icon
+                          size={14}
+                          strokeWidth={isActive ? 2.4 : 2}
+                          className={`relative z-10 transition-colors ${
+                            isActive ? "text-primary-lime" : "text-text-tertiary"
                           }`}
-                        >
-                          {waitingCount > 99 ? "99+" : waitingCount}
-                        </span>
-                      )}
+                        />
+                        <span className="relative z-10 hidden sm:inline">{tab.label}</span>
+                        <span className="relative z-10 sm:hidden">{tab.shortLabel}</span>
 
-                      {showUnreadBadge && (
-                        <span
-                          aria-label={`${unreadCount} unread conversations`}
-                          className="ml-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md bg-red-600 text-white text-[11px] font-extrabold tabular-nums leading-none"
-                        >
-                          {unreadCount > 99 ? "99+" : unreadCount}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
+                        {showWaitingBadge && (
+                          <span
+                            aria-label={`${waitingCount} pending bookings`}
+                            className={`relative z-10 ml-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md text-[11px] font-extrabold tabular-nums leading-none ${
+                              isActive
+                                ? "bg-primary-lime text-[#0A1006] shadow-xs"
+                                : "bg-amber-500/20 text-amber-600 dark:text-amber-400"
+                            }`}
+                          >
+                            {waitingCount > 99 ? "99+" : waitingCount}
+                          </span>
+                        )}
+
+                        {showUnreadBadge && (
+                          <span
+                            aria-label={`${unreadCount} unread conversations`}
+                            className="relative z-10 ml-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md bg-red-600 text-white text-[11px] font-extrabold tabular-nums leading-none shadow-xs"
+                          >
+                            {unreadCount > 99 ? "99+" : unreadCount}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
 
                 {/* Compact More Menu for Secondary Manager Tools */}
                 <div ref={moreMenuRef} className="relative shrink-0">
@@ -505,50 +519,56 @@ export const OwnerDashboard: React.FC = () => {
                     aria-expanded={moreMenuOpen}
                     aria-haspopup="menu"
                     onClick={() => setMoreMenuOpen((prev) => !prev)}
-                    className={`inline-flex items-center gap-1.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer select-none min-h-[38px] whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer select-none min-h-[40px] whitespace-nowrap active:scale-[0.98] ${
                       activeSecondaryTab
-                        ? "bg-text-primary text-app-base font-extrabold"
-                        : "bg-surface-card text-text-secondary hover:bg-surface-raised hover:text-text-primary border border-border-subtle"
+                        ? "bg-text-primary text-app-base font-extrabold tab-active-shadow"
+                        : "bg-surface-card text-text-secondary hover:bg-surface-raised hover:text-text-primary border border-border-subtle shadow-xs hover:shadow-sm"
                     }`}
                   >
                     <MoreHorizontal size={15} />
                     <span>{activeSecondaryTab ? activeSecondaryTab.label.split(" ")[0] : "More"}</span>
                     <ChevronDown
                       size={13}
-                      className={`transition-transform ${moreMenuOpen ? "rotate-180" : ""}`}
+                      className={`transition-transform duration-200 ${moreMenuOpen ? "rotate-180" : ""}`}
                     />
                   </button>
 
-                  {moreMenuOpen && (
-                    <div
-                      role="menu"
-                      className="absolute right-0 sm:left-0 mt-2 w-52 rounded-xl bg-surface-card border border-border-prominent shadow-xl py-1.5 z-40"
-                    >
-                      {secondaryTabs.map((item) => {
-                        const ItemIcon = item.icon;
-                        const isItemActive = activeTab === item.id;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            role="menuitem"
-                            onClick={() => handleTabChange(item.id)}
-                            className={`w-full px-3.5 py-2.5 text-left text-xs font-bold flex items-center gap-2.5 transition-colors cursor-pointer ${
-                              isItemActive
-                                ? "bg-primary-lime/15 text-text-primary"
-                                : "text-text-secondary hover:bg-surface-raised hover:text-text-primary"
-                            }`}
-                          >
-                            <ItemIcon
-                              size={15}
-                              className={isItemActive ? "text-primary-lime" : "text-text-tertiary"}
-                            />
-                            <span>{item.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                  <AnimatePresence>
+                    {moreMenuOpen && (
+                      <motion.div
+                        role="menu"
+                        initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                        transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
+                        className="absolute right-0 sm:left-0 mt-2 w-52 rounded-2xl bg-surface-card border border-border-prominent shadow-2xl py-1.5 z-40 origin-top-right sm:origin-top-left"
+                      >
+                        {secondaryTabs.map((item) => {
+                          const ItemIcon = item.icon;
+                          const isItemActive = activeTab === item.id;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              role="menuitem"
+                              onClick={() => handleTabChange(item.id)}
+                              className={`w-full px-3.5 py-2.5 text-left text-xs font-bold flex items-center gap-2.5 transition-colors cursor-pointer ${
+                                isItemActive
+                                  ? "bg-primary-lime/15 text-text-primary"
+                                  : "text-text-secondary hover:bg-surface-raised hover:text-text-primary"
+                              }`}
+                            >
+                              <ItemIcon
+                                size={15}
+                                className={isItemActive ? "text-primary-lime" : "text-text-tertiary"}
+                              />
+                              <span>{item.label}</span>
+                            </button>
+                          );
+                        })}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               </div>
 
@@ -561,7 +581,18 @@ export const OwnerDashboard: React.FC = () => {
 
         {/* Main Content Viewport */}
         <main className="w-full max-w-7xl mx-auto px-3 sm:px-5 lg:px-8 py-5 sm:py-6 pb-28 sm:pb-12">
-          <div className="w-full">{renderTabContent()}</div>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={TAB_PANEL_TRANSITION}
+              className="w-full"
+            >
+              {renderTabContent()}
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
     </Layout>

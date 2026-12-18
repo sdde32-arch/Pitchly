@@ -113,7 +113,7 @@ export const OwnerSetupChecklist: React.FC<OwnerSetupChecklistProps> = ({
     },
     {
       id: "owner-ready-today",
-      label: "Learn the Today board & MoMo confirmations",
+      label: "Learn the Operations Desk & MoMo confirmations",
       detail: "Take the 45-second tour or confirm your first player booking",
       done: hasConfirmedOrToured,
       onClick: () => startInteractiveTour("owner"),

@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { motion, AnimatePresence } from "motion/react";
+import { TAB_SPRING } from "../../utils/motion";
 import { useUser } from "../../context/UserContext";
 import { tournamentService } from "../../services/tournamentService";
 import {
@@ -1108,77 +1109,123 @@ export const TournamentHub: React.FC = () => {
       <div className="max-w-4xl mx-auto px-4 sticky top-[45px] z-30 bg-app-base/95 backdrop-blur-md py-2 border-b border-border-subtle/50">
         <div
           id="tournament-tabs-bar"
-          className="flex items-center gap-1 p-1 bg-surface-card border border-border-subtle rounded-xl"
+          role="tablist"
+          aria-label="Tournament views"
+          className="flex items-center gap-1 p-1 rounded-xl tab-track-premium"
         >
           {/* Tab 1: Matches */}
           <button
             id="tab-fixtures"
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "fixtures"}
             onClick={() => setActiveTab("fixtures")}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+            className={`relative flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === "fixtures"
-                ? "bg-surface-raised text-text-primary border border-border-subtle shadow-xs font-bold"
+                ? "text-text-primary font-bold"
                 : "text-text-secondary hover:text-text-primary"
             }`}
           >
+            {activeTab === "fixtures" && (
+              <motion.span
+                layoutId="tournament-tab-pill"
+                transition={TAB_SPRING}
+                aria-hidden="true"
+                className="absolute inset-0 rounded-lg bg-surface-card tab-active-shadow pointer-events-none"
+              />
+            )}
             <Clock
               size={13}
-              className={activeTab === "fixtures" ? "text-primary-lime" : "text-text-tertiary"}
+              className={`relative z-10 ${activeTab === "fixtures" ? "text-primary-lime" : "text-text-tertiary"}`}
             />
-            <span>Matches</span>
+            <span className="relative z-10">Matches</span>
             {liveCount > 0 && (
-              <span className="w-1.5 h-1.5 rounded-full bg-primary-lime animate-pulse shrink-0" />
+              <span className="relative z-10 w-1.5 h-1.5 rounded-full bg-primary-lime shrink-0" />
             )}
           </button>
 
           {/* Tab 2: Standings */}
           <button
             id="tab-standings"
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "stands"}
             onClick={() => setActiveTab("stands")}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+            className={`relative flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === "stands"
-                ? "bg-surface-raised text-text-primary border border-border-subtle shadow-xs font-bold"
+                ? "text-text-primary font-bold"
                 : "text-text-secondary hover:text-text-primary"
             }`}
           >
+            {activeTab === "stands" && (
+              <motion.span
+                layoutId="tournament-tab-pill"
+                transition={TAB_SPRING}
+                aria-hidden="true"
+                className="absolute inset-0 rounded-lg bg-surface-card tab-active-shadow pointer-events-none"
+              />
+            )}
             <Trophy
               size={13}
-              className={activeTab === "stands" ? "text-primary-lime" : "text-text-tertiary"}
+              className={`relative z-10 ${activeTab === "stands" ? "text-primary-lime" : "text-text-tertiary"}`}
             />
-            <span>Standings</span>
+            <span className="relative z-10">Standings</span>
           </button>
 
           {/* Tab 3: Goal Scorers */}
           <button
             id="tab-scorers"
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "scorers"}
             onClick={() => setActiveTab("scorers")}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+            className={`relative flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === "scorers"
-                ? "bg-surface-raised text-text-primary border border-border-subtle shadow-xs font-bold"
+                ? "text-text-primary font-bold"
                 : "text-text-secondary hover:text-text-primary"
             }`}
           >
+            {activeTab === "scorers" && (
+              <motion.span
+                layoutId="tournament-tab-pill"
+                transition={TAB_SPRING}
+                aria-hidden="true"
+                className="absolute inset-0 rounded-lg bg-surface-card tab-active-shadow pointer-events-none"
+              />
+            )}
             <Flame
               size={13}
-              className={activeTab === "scorers" ? "text-primary-lime" : "text-text-tertiary"}
+              className={`relative z-10 ${activeTab === "scorers" ? "text-primary-lime" : "text-text-tertiary"}`}
             />
-            <span>Scorers</span>
+            <span className="relative z-10">Scorers</span>
           </button>
 
           {/* Tab 4: Squads */}
           <button
             id="tab-rosters"
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "rosters"}
             onClick={() => setActiveTab("rosters")}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+            className={`relative flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               activeTab === "rosters"
-                ? "bg-surface-raised text-text-primary border border-border-subtle shadow-xs font-bold"
+                ? "text-text-primary font-bold"
                 : "text-text-secondary hover:text-text-primary"
             }`}
           >
+            {activeTab === "rosters" && (
+              <motion.span
+                layoutId="tournament-tab-pill"
+                transition={TAB_SPRING}
+                aria-hidden="true"
+                className="absolute inset-0 rounded-lg bg-surface-card tab-active-shadow pointer-events-none"
+              />
+            )}
             <Users
               size={13}
-              className={activeTab === "rosters" ? "text-primary-lime" : "text-text-tertiary"}
+              className={`relative z-10 ${activeTab === "rosters" ? "text-primary-lime" : "text-text-tertiary"}`}
             />
-            <span>Squads</span>
+            <span className="relative z-10">Squads</span>
           </button>
         </div>
       </div>

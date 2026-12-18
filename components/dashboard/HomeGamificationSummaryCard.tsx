@@ -19,6 +19,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import { TAB_SPRING } from "../../utils/motion";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "../../context/UserContext";
 import { Booking } from "../../types/firebase";
@@ -158,29 +159,39 @@ export const HomeGamificationSummaryCard: React.FC<HomeGamificationSummaryCardPr
         </div>
 
         {/* Navigation Tabs inside Summary Card */}
-        <div className="flex items-center gap-1.5 mt-4 pt-3 border-t border-border-subtle/80 overflow-x-auto no-scrollbar">
-          {[
-            { id: "match", label: "Upcoming Match", icon: Calendar },
-            { id: "rewards", label: "Perks & Badges", icon: Award },
-          ].map((tab) => {
-            const isSelected = activeTab === tab.id;
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer active:scale-95 ${
-                  isSelected
-                    ? "bg-surface-card text-text-primary border border-border-prominent shadow-xs"
-                    : "text-text-secondary hover:text-text-primary hover:bg-surface-raised/60"
-                }`}
-              >
-                <Icon size={13} className={isSelected ? "text-primary-lime" : "text-text-tertiary"} />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
+        <div className="mt-4 pt-3 border-t border-border-subtle/80">
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl tab-track-premium overflow-x-auto no-scrollbar max-w-full">
+            {[
+              { id: "match", label: "Upcoming Match", icon: Calendar },
+              { id: "rewards", label: "Perks & Badges", icon: Award },
+            ].map((tab) => {
+              const isSelected = activeTab === tab.id;
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id as any)}
+                  className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                    isSelected
+                      ? "text-text-primary"
+                      : "text-text-secondary hover:text-text-primary"
+                  }`}
+                >
+                  {isSelected && (
+                    <motion.span
+                      layoutId="gamification-summary-tab"
+                      transition={TAB_SPRING}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-lg bg-surface-card tab-active-shadow pointer-events-none"
+                    />
+                  )}
+                  <Icon size={13} className={`relative z-10 ${isSelected ? "text-primary-lime" : "text-text-tertiary"}`} />
+                  <span className="relative z-10">{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 

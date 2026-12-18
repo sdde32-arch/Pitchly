@@ -126,7 +126,7 @@ export const SPOTLIGHT_TOUR_STEPS: Record<WalkthroughRole, SpotlightTourStep[]> 
       eyebrow: "Step 2 · Venue operations hub",
       title: "Switch cleanly between daily tools",
       description:
-        "Run matchdays from Today, review payment requests in Bookings, reply to players in Messages, track direct MoMo totals in Finances, and keep your Staff contact roster handy.",
+        "Run matchdays from the Operations Desk, view history in Bookings, reply to players in Messages, track direct MoMo totals in Finances, and open Reports & Analytics anytime.",
       preferredPlacement: "bottom",
     },
     {
@@ -145,10 +145,10 @@ export const SPOTLIGHT_TOUR_STEPS: Record<WalkthroughRole, SpotlightTourStep[]> 
       role: "owner",
       selectors: ['[data-tour="owner-today-board"]'],
       route: "/owner?tab=Today",
-      eyebrow: "Step 4 · Your live Today board",
-      title: "Confirm MoMo payments & block walk-ins",
+      eyebrow: "Step 4 · Your Operations Desk",
+      title: "Approve payments & manage live availability",
       description:
-        "Tap any FREE hour to record a walk-in or close for maintenance. For WAITING FOR YOUR OK slots, verify the money arrived in your MoMo account before tapping Confirm.",
+        "Review pending approvals alongside your live hourly schedule. Verify the money arrived in your MoMo account before tapping Approve, or tap any FREE hour to record a walk-in or close for maintenance.",
       tip: "A screenshot alone is not proof of payment — always check your Mobile Money balance first.",
       preferredPlacement: "top",
     },
@@ -332,9 +332,9 @@ export const ROLE_GUIDE_CONTENT: Record<WalkthroughRole, RoleGuideContent> = {
           "Confirm at least 1 hour before kickoff (or before kickoff if proof was submitted within the final hour). If the cutoff passes unconfirmed, the booking auto-cancels and releases the slot.",
       },
       {
-        question: "How do walk-in bookings work on the Today board?",
+        question: "How do walk-in bookings work on the Operations Desk?",
         answer:
-          "Tap any FREE slot on Today, choose Booked by phone or walk-in, enter the customer's name and optional phone, and save. You can re-open blocked slots anytime.",
+          "Tap any FREE slot on Live Availability in your Operations Desk, choose Booked by phone or walk-in, enter the customer's name and optional phone, and save. You can re-open blocked slots anytime.",
       },
       {
         question: "Does adding staff create separate staff logins?",

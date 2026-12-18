@@ -38,6 +38,8 @@ import {
   hasWhatsApp,
   getWhatsAppUrl,
 } from "../utils/contact";
+import { AnimatePresence, motion } from "motion/react";
+import { MODAL_SPRING, EASE_OUT_EXPO } from "../utils/motion";
 
 export const Profile: React.FC = () => {
   const navigate = useNavigate();
@@ -249,26 +251,34 @@ export const Profile: React.FC = () => {
     <Layout>
       <div className="min-h-full bg-app-base text-text-primary font-body pb-24 relative">
         {/* Floating Toast Notification */}
-        {toast && (
-          <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-surface-card/95 backdrop-blur-xl border border-border-prominent shadow-2xl text-xs sm:text-sm font-medium animate-in fade-in slide-in-from-top-4 duration-200">
-            <span
-              className={`w-2 h-2 rounded-full ${
-                toast.type === "success"
-                  ? "bg-primary-lime shadow-[0_0_8px_rgba(168,255,0,0.8)]"
-                  : toast.type === "error"
-                  ? "bg-red-400"
-                  : "bg-blue-400"
-              }`}
-            />
-            <span className="text-text-primary">{toast.message}</span>
-            <button
-              onClick={() => setToast(null)}
-              className="ml-1 text-text-tertiary hover:text-text-primary cursor-pointer p-0.5"
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              initial={{ opacity: 0, y: -14, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -10, scale: 0.96 }}
+              transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+              className="fixed top-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-surface-card/95 backdrop-blur-xl border border-border-prominent shadow-2xl text-xs sm:text-sm font-medium"
             >
-              ✕
-            </button>
-          </div>
-        )}
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  toast.type === "success"
+                    ? "bg-primary-lime shadow-[0_0_8px_rgba(168,255,0,0.8)]"
+                    : toast.type === "error"
+                    ? "bg-red-400"
+                    : "bg-blue-400"
+                }`}
+              />
+              <span className="text-text-primary">{toast.message}</span>
+              <button
+                onClick={() => setToast(null)}
+                className="ml-1 text-text-tertiary hover:text-text-primary cursor-pointer p-0.5"
+              >
+                ✕
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Header */}
         <div className="max-w-xl mx-auto p-4 flex items-center justify-between sticky top-0 bg-app-base/90 backdrop-blur-md z-40 border-b border-border-subtle">
@@ -291,7 +301,7 @@ export const Profile: React.FC = () => {
 
         {/* Profile Card Summary */}
         <div className="max-w-xl mx-auto p-4 space-y-4">
-          <div id="profile-summary-card" className="bg-surface-card border border-border-subtle rounded-2xl p-5 flex flex-col items-center justify-center text-center shadow-xs scroll-mt-24">
+          <div id="profile-summary-card" className="bg-surface-card border border-border-subtle rounded-2xl p-5 flex flex-col items-center justify-center text-center card-elevated scroll-mt-24">
             <div className="w-16 h-16 rounded-full mx-auto bg-surface-raised border border-primary-lime/50 flex items-center justify-center overflow-hidden mb-3">
               <PlayerAvatar id={userProfile?.avatarId || editAvatarId} className="w-full h-full" />
             </div>
@@ -310,7 +320,7 @@ export const Profile: React.FC = () => {
           </div>
 
           {/* Quick Menu Options */}
-          <div id="walkthrough-profile-hub" className="bg-surface-card border border-border-subtle rounded-2xl divide-y divide-border-subtle shadow-xs overflow-hidden scroll-mt-24">
+          <div id="walkthrough-profile-hub" className="bg-surface-card border border-border-subtle rounded-2xl divide-y divide-border-subtle card-elevated overflow-hidden scroll-mt-24">
             <button
               onClick={() => startWalkthrough()}
               className="w-full p-4 flex items-center justify-between gap-3 bg-primary-lime/5 hover:bg-primary-lime/10 transition-colors text-left cursor-pointer group"
@@ -495,10 +505,26 @@ export const Profile: React.FC = () => {
           </button>
         </div>
 
-        {/* 1. PERSONAL INFO MODAL */}
-        {activeModal === "personal_info" && (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fadeIn">
-            <div className="bg-surface-card border border-border-subtle rounded-2xl w-full max-w-md p-4  shadow-xl max-h-[90vh] overflow-y-auto space-y-4">
+        <AnimatePresence>
+          {/* 1. PERSONAL INFO MODAL */}
+          {activeModal === "personal_info" && (
+            <motion.div
+              key="modal-personal-info"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              onClick={() => setActiveModal(null)}
+              className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50"
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.94, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                transition={MODAL_SPRING}
+                onClick={(e) => e.stopPropagation()}
+                className="bg-surface-card border border-border-subtle rounded-2xl w-full max-w-md p-4 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4"
+              >
               <div className="flex justify-between items-center pb-2 border-b border-border-subtle">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-full bg-primary-lime/15 text-primary-lime flex items-center justify-center">
@@ -603,14 +629,29 @@ export const Profile: React.FC = () => {
                   </button>
                 </div>
               </form>
-            </div>
-          </div>
-        )}
+              </motion.div>
+            </motion.div>
+          )}
 
-        {/* 2. PAYMENT METHODS MODAL */}
-        {activeModal === "payment_methods" && (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fadeIn">
-            <div className="bg-surface-card border border-border-subtle rounded-2xl w-full max-w-md p-4  shadow-xl max-h-[90vh] overflow-y-auto space-y-4">
+          {/* 2. PAYMENT METHODS MODAL */}
+          {activeModal === "payment_methods" && (
+            <motion.div
+              key="modal-payment-methods"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              onClick={() => setActiveModal(null)}
+              className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50"
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.94, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                transition={MODAL_SPRING}
+                onClick={(e) => e.stopPropagation()}
+                className="bg-surface-card border border-border-subtle rounded-2xl w-full max-w-md p-4 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4"
+              >
               <div className="flex justify-between items-center pb-2 border-b border-border-subtle">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-full bg-primary-lime/15 text-primary-lime flex items-center justify-center">
@@ -671,14 +712,29 @@ export const Profile: React.FC = () => {
                   )}
                 </div>
               </div>
-            </div>
-          </div>
-        )}
+              </motion.div>
+            </motion.div>
+          )}
 
-        {/* 3. NOTIFICATIONS MODAL */}
-        {activeModal === "notifications" && (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fadeIn">
-            <div className="bg-surface-card border border-border-subtle rounded-2xl w-full max-w-md p-4  shadow-xl space-y-4">
+          {/* 3. NOTIFICATIONS MODAL */}
+          {activeModal === "notifications" && (
+            <motion.div
+              key="modal-notifications"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              onClick={() => setActiveModal(null)}
+              className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50"
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.94, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                transition={MODAL_SPRING}
+                onClick={(e) => e.stopPropagation()}
+                className="bg-surface-card border border-border-subtle rounded-2xl w-full max-w-md p-4 shadow-2xl space-y-4"
+              >
               <div className="flex justify-between items-center pb-2 border-b border-border-subtle">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-full bg-primary-lime/15 text-primary-lime flex items-center justify-center">
@@ -770,14 +826,29 @@ export const Profile: React.FC = () => {
                   {savingNotifs ? "Saving..." : "Save preferences"}
                 </button>
               </div>
-            </div>
-          </div>
-        )}
+              </motion.div>
+            </motion.div>
+          )}
 
-        {/* 4. PRIVACY & SECURITY MODAL */}
-        {activeModal === "privacy_security" && (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fadeIn">
-            <div className="bg-surface-card border border-border-subtle rounded-2xl w-full max-w-md p-4  shadow-xl space-y-4">
+          {/* 4. PRIVACY & SECURITY MODAL */}
+          {activeModal === "privacy_security" && (
+            <motion.div
+              key="modal-privacy-security"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              onClick={() => setActiveModal(null)}
+              className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50"
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.94, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                transition={MODAL_SPRING}
+                onClick={(e) => e.stopPropagation()}
+                className="bg-surface-card border border-border-subtle rounded-2xl w-full max-w-md p-4 shadow-2xl space-y-4"
+              >
               <div className="flex justify-between items-center pb-2 border-b border-border-subtle">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-full bg-primary-lime/15 text-primary-lime flex items-center justify-center">
@@ -901,14 +972,29 @@ export const Profile: React.FC = () => {
                   </button>
                 </div>
               </form>
-            </div>
-          </div>
-        )}
+              </motion.div>
+            </motion.div>
+          )}
 
-        {/* 5. HELP & SUPPORT MODAL */}
-        {activeModal === "help_support" && (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fadeIn">
-            <div className="bg-surface-card border border-border-subtle rounded-2xl w-full max-w-md p-4  shadow-xl max-h-[90vh] overflow-y-auto space-y-4">
+          {/* 5. HELP & SUPPORT MODAL */}
+          {activeModal === "help_support" && (
+            <motion.div
+              key="modal-help-support"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              onClick={() => setActiveModal(null)}
+              className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50"
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.94, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                transition={MODAL_SPRING}
+                onClick={(e) => e.stopPropagation()}
+                className="bg-surface-card border border-border-subtle rounded-2xl w-full max-w-md p-4 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4"
+              >
               <div className="flex justify-between items-center pb-2 border-b border-border-subtle">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-full bg-primary-lime/15 text-primary-lime flex items-center justify-center">
@@ -984,11 +1070,22 @@ export const Profile: React.FC = () => {
                           }`}
                         />
                       </button>
-                      {isOpen && (
-                        <div className="p-3 bg-surface-card text-text-secondary border-t border-border-subtle">
-                          {faq.a}
-                        </div>
-                      )}
+                      <AnimatePresence initial={false}>
+                        {isOpen && (
+                          <motion.div
+                            key={`faq-body-${idx}`}
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: "auto" }}
+                            exit={{ opacity: 0, height: 0 }}
+                            transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                            className="overflow-hidden"
+                          >
+                            <div className="p-3 bg-surface-card text-text-secondary border-t border-border-subtle">
+                              {faq.a}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
                   );
                 })}
@@ -1060,9 +1157,10 @@ export const Profile: React.FC = () => {
                   <span>Open Support Tickets & Help Center</span>
                 </button>
               </div>
-            </div>
-          </div>
-        )}
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </Layout>
   );

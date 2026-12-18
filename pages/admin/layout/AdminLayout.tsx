@@ -1,5 +1,7 @@
 import React from "react";
 import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
+import { motion } from "motion/react";
+import { NAV_SPRING } from "../../../utils/motion";
 import { useUser } from "../../../context/UserContext";
 import {
   LayoutDashboard,
@@ -169,18 +171,26 @@ export const AdminLayout: React.FC = () => {
                   key={item.path}
                   to={item.path}
                   data-tour={tourKey}
-                  className={`relative flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-lime ${
+                  className={`relative flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-lime active:scale-[0.985] ${
                     active
-                      ? "bg-nav-active-bg text-nav-active-text font-bold"
+                      ? "text-nav-active-text font-bold"
                       : "text-nav-text-muted hover:bg-white/[0.06] hover:text-nav-text"
                   }`}
                 >
-                  <span className={`shrink-0 transition-colors ${active ? "text-nav-active-text" : "text-nav-text-muted"}`}>
+                  {active && (
+                    <motion.span
+                      layoutId="admin-sidebar-active-pill"
+                      transition={NAV_SPRING}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-xl bg-nav-active-bg nav-active-shadow border border-nav-active-text/20 pointer-events-none"
+                    />
+                  )}
+                  <span className={`relative z-10 shrink-0 transition-transform duration-200 ${active ? "text-nav-active-text scale-105" : "text-nav-text-muted"}`}>
                     {item.icon}
                   </span>
-                  <span>{item.label}</span>
+                  <span className="relative z-10">{item.label}</span>
                   {active && (
-                    <div className="ml-auto w-1.5 h-1.5 bg-nav-active-text rounded-full shadow-[0_0_8px_#A8FF00]"></div>
+                    <div className="relative z-10 ml-auto w-1.5 h-1.5 bg-nav-active-text rounded-full shadow-[0_0_8px_#A8FF00]"></div>
                   )}
                 </NavLink>
               );

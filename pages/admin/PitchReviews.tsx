@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from "react";
+import { motion } from "motion/react";
+import { TAB_SPRING } from "../../utils/motion";
 import { useUser } from "../../context/UserContext";
 import { adminService } from "../../services/adminService";
 import {
@@ -221,47 +223,39 @@ export const PitchReviews: React.FC = () => {
             />
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-            <button
-              onClick={() => setFilter("ALL")}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                filter === "ALL"
-                  ? "bg-[#A78BFA] text-accent-text shadow-xs font-extrabold"
-                  : "bg-surface-raised text-text-secondary hover:text-text-primary border border-border-subtle"
-              }`}
-            >
-              All Queue ({pitches.length})
-            </button>
-            <button
-              onClick={() => setFilter("PENDING_APPROVAL")}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                filter === "PENDING_APPROVAL"
-                  ? "bg-[#FACC15]/20 text-[#FACC15] border border-[#FACC15]/30"
-                  : "bg-surface-raised text-text-secondary hover:text-text-primary border border-border-subtle"
-              }`}
-            >
-              Stage 1: Review
-            </button>
-            <button
-              onClick={() => setFilter("PENDING_INSPECTION")}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                filter === "PENDING_INSPECTION"
-                  ? "bg-[#38BDF8]/20 text-[#38BDF8] border border-[#38BDF8]/30"
-                  : "bg-surface-raised text-text-secondary hover:text-text-primary border border-border-subtle"
-              }`}
-            >
-              Stage 2: Inspection
-            </button>
-            <button
-              onClick={() => setFilter("CHANGES_REQUESTED")}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                filter === "CHANGES_REQUESTED"
-                  ? "bg-[#EF4444]/20 text-[#EF4444] border border-[#EF4444]/30"
-                  : "bg-surface-raised text-text-secondary hover:text-text-primary border border-border-subtle"
-              }`}
-            >
-              Changes Requested
-            </button>
+          <div className="inline-flex items-center gap-1 p-1 rounded-2xl tab-track-premium overflow-x-auto no-scrollbar max-w-full">
+            {(
+              [
+                { id: "ALL", label: `All Queue (${pitches.length})` },
+                { id: "PENDING_APPROVAL", label: "Stage 1: Review" },
+                { id: "PENDING_INSPECTION", label: "Stage 2: Inspection" },
+                { id: "CHANGES_REQUESTED", label: "Changes Requested" },
+              ] as const
+            ).map((tab) => {
+              const isSelected = filter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilter(tab.id)}
+                  className={`relative px-3.5 py-2 rounded-xl text-xs font-bold transition-colors shrink-0 cursor-pointer whitespace-nowrap ${
+                    isSelected
+                      ? "text-text-primary font-extrabold"
+                      : "text-text-secondary hover:text-text-primary"
+                  }`}
+                >
+                  {isSelected && (
+                    <motion.span
+                      layoutId="admin-pitch-review-filter"
+                      transition={TAB_SPRING}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-xl bg-surface-card tab-active-shadow pointer-events-none"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

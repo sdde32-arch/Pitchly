@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { motion } from 'motion/react';
+import { TAB_SPRING } from '../../utils/motion';
 import { 
   Plus, 
   Users, 
@@ -161,77 +163,106 @@ export const MatchInvitationsHub: React.FC<MatchInvitationsHubProps> = ({
       )}
 
       {/* Tab Navigation - Mobile Smooth Scroll & Tablet Auto-Fit */}
-      <div className="flex items-center gap-1.5 sm:gap-2 border-b border-border-subtle pb-2.5 overflow-x-auto no-scrollbar scroll-smooth -mx-4 px-4 sm:mx-0 sm:px-0">
-        <button
-          id="tab-all-proposals"
-          onClick={() => setActiveTab('all')}
-          className={`min-h-[44px] px-3.5 sm:px-4 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap flex items-center gap-2 border active:scale-95 ${
-            activeTab === 'all'
-              ? 'bg-primary-lime/15 text-primary-lime border-primary-lime/40 shadow-xs'
-              : 'bg-surface-card hover:bg-surface-raised border-border-subtle text-text-secondary hover:text-text-primary'
-          }`}
-        >
-          <span>All Proposals</span>
-          <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-            activeTab === 'all'
-              ? 'bg-primary-lime/20 text-primary-lime'
-              : 'bg-surface-raised border border-border-subtle text-text-tertiary'
-          }`}>
-            {proposals.length}
-          </span>
-        </button>
-
-        <button
-          id="tab-my-proposals"
-          onClick={() => setActiveTab('created')}
-          className={`min-h-[44px] px-3.5 sm:px-4 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap flex items-center gap-2 border active:scale-95 ${
-            activeTab === 'created'
-              ? 'bg-primary-lime/15 text-primary-lime border-primary-lime/40 shadow-xs'
-              : 'bg-surface-card hover:bg-surface-raised border-border-subtle text-text-secondary hover:text-text-primary'
-          }`}
-        >
-          <Send size={13} className={activeTab === 'created' ? 'text-primary-lime' : 'text-text-tertiary'} />
-          <span>
-            <span className="inline sm:hidden">My Proposals</span>
-            <span className="hidden sm:inline">My Proposed Games</span>
-          </span>
-          <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-            activeTab === 'created'
-              ? 'bg-primary-lime/20 text-primary-lime'
-              : 'bg-surface-raised border border-border-subtle text-text-tertiary'
-          }`}>
-            {createdProposals.length}
-          </span>
-        </button>
-
-        <button
-          id="tab-invitations"
-          onClick={() => setActiveTab('invitations')}
-          className={`min-h-[44px] px-3.5 sm:px-4 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap flex items-center gap-2 border active:scale-95 ${
-            activeTab === 'invitations'
-              ? 'bg-primary-lime/15 text-primary-lime border-primary-lime/40 shadow-xs'
-              : 'bg-surface-card hover:bg-surface-raised border-border-subtle text-text-secondary hover:text-text-primary'
-          }`}
-        >
-          <Inbox size={13} className={activeTab === 'invitations' ? 'text-primary-lime' : 'text-text-tertiary'} />
-          <span>
-            <span className="inline sm:hidden">Invitations</span>
-            <span className="hidden sm:inline">Invitations Received</span>
-          </span>
-          {pendingActionCount > 0 ? (
-            <span className="px-2 py-0.5 rounded-full text-[10px] bg-[#F59E0B] text-white font-mono font-bold animate-pulse">
-              {pendingActionCount} New
-            </span>
-          ) : (
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-              activeTab === 'invitations'
+      <div className="border-b border-border-subtle pb-3">
+        <div className="inline-flex items-center gap-1 p-1 rounded-2xl tab-track-premium overflow-x-auto no-scrollbar scroll-smooth max-w-full">
+          <button
+            id="tab-all-proposals"
+            type="button"
+            onClick={() => setActiveTab('all')}
+            className={`relative min-h-[42px] px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap flex items-center gap-2 ${
+              activeTab === 'all'
+                ? 'text-text-primary font-extrabold'
+                : 'text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            {activeTab === 'all' && (
+              <motion.span
+                layoutId="invitations-hub-tab"
+                transition={TAB_SPRING}
+                aria-hidden="true"
+                className="absolute inset-0 rounded-xl bg-surface-card tab-active-shadow pointer-events-none"
+              />
+            )}
+            <span className="relative z-10">All Proposals</span>
+            <span className={`relative z-10 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold tabular-nums ${
+              activeTab === 'all'
                 ? 'bg-primary-lime/20 text-primary-lime'
                 : 'bg-surface-raised border border-border-subtle text-text-tertiary'
             }`}>
-              {receivedProposals.length}
+              {proposals.length}
             </span>
-          )}
-        </button>
+          </button>
+
+          <button
+            id="tab-my-proposals"
+            type="button"
+            onClick={() => setActiveTab('created')}
+            className={`relative min-h-[42px] px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap flex items-center gap-2 ${
+              activeTab === 'created'
+                ? 'text-text-primary font-extrabold'
+                : 'text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            {activeTab === 'created' && (
+              <motion.span
+                layoutId="invitations-hub-tab"
+                transition={TAB_SPRING}
+                aria-hidden="true"
+                className="absolute inset-0 rounded-xl bg-surface-card tab-active-shadow pointer-events-none"
+              />
+            )}
+            <Send size={13} className={`relative z-10 ${activeTab === 'created' ? 'text-primary-lime' : 'text-text-tertiary'}`} />
+            <span className="relative z-10">
+              <span className="inline sm:hidden">My Proposals</span>
+              <span className="hidden sm:inline">My Proposed Games</span>
+            </span>
+            <span className={`relative z-10 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold tabular-nums ${
+              activeTab === 'created'
+                ? 'bg-primary-lime/20 text-primary-lime'
+                : 'bg-surface-raised border border-border-subtle text-text-tertiary'
+            }`}>
+              {createdProposals.length}
+            </span>
+          </button>
+
+          <button
+            id="tab-invitations"
+            type="button"
+            onClick={() => setActiveTab('invitations')}
+            className={`relative min-h-[42px] px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap flex items-center gap-2 ${
+              activeTab === 'invitations'
+                ? 'text-text-primary font-extrabold'
+                : 'text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            {activeTab === 'invitations' && (
+              <motion.span
+                layoutId="invitations-hub-tab"
+                transition={TAB_SPRING}
+                aria-hidden="true"
+                className="absolute inset-0 rounded-xl bg-surface-card tab-active-shadow pointer-events-none"
+              />
+            )}
+            <Inbox size={13} className={`relative z-10 ${activeTab === 'invitations' ? 'text-primary-lime' : 'text-text-tertiary'}`} />
+            <span className="relative z-10">
+              <span className="inline sm:hidden">Invitations</span>
+              <span className="hidden sm:inline">Invitations Received</span>
+            </span>
+            {pendingActionCount > 0 ? (
+              <span className="relative z-10 px-2 py-0.5 rounded-full text-[10px] bg-[#F59E0B] text-white font-mono font-bold tabular-nums">
+                {pendingActionCount} New
+              </span>
+            ) : (
+              <span className={`relative z-10 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold tabular-nums ${
+                activeTab === 'invitations'
+                  ? 'bg-primary-lime/20 text-primary-lime'
+                  : 'bg-surface-raised border border-border-subtle text-text-tertiary'
+              }`}>
+                {receivedProposals.length}
+              </span>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Main Grid & Responsive Cards */}

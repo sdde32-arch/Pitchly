@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -42,6 +43,7 @@ import {
   buildOwnerConfirmUpdates,
   isBookingStale as checkBookingExpired,
 } from "./BookingManager";
+import { TAB_SPRING } from "../../utils/motion";
 import { GateCheckInModal } from "./GateCheckInModal";
 
 export type ClassifiedBooking =
@@ -390,10 +392,12 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
   const mobileDefaultedRef = useRef<boolean>(false);
 
   // Minimal-Prompt Approve / Reject State
+  const prefersReducedMotion = useReducedMotion();
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectNote, setRejectNote] = useState<string>("");
   const [conflictApproveId, setConflictApproveId] = useState<string | null>(null);
+  const [exitActionById, setExitActionById] = useState<Record<string, "approved" | "rejected">>({});
   const [openingChatId, setOpeningChatId] = useState<string | null>(null);
   const [copiedRefId, setCopiedRefId] = useState<string | null>(null);
 
@@ -850,11 +854,21 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
     setProcessingId(booking.id);
     setConflictApproveId(null);
     setRejectingId(null);
+    setExitActionById((prev) => ({ ...prev, [booking.id]: "approved" }));
+    const clearExitAction = () =>
+      setExitActionById((prev) => {
+        if (!(booking.id in prev)) return prev;
+        const next = { ...prev };
+        delete next[booking.id];
+        return next;
+      });
+
     try {
       const isUnpaidHold = booking.status === BookingStatus.TENTATIVE;
 
       if (isUnpaidHold) {
         if (bookingService.isHoldExpired(booking) || checkBookingExpired(booking as any)) {
+          clearExitAction();
           setToast({
             type: "error",
             message: "This booking hold has already expired and the slot is open.",
@@ -864,6 +878,7 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
         await bookingService.confirmUnpaidReservation(booking);
       } else {
         if (bookingService.isPaymentCutoffPassed(booking)) {
+          clearExitAction();
           await bookingService.autoCancelUnconfirmedPayment(booking.id).catch(console.warn);
           setToast({
             type: "error",
@@ -872,6 +887,7 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
           return;
         }
         if (checkBookingExpired(booking as any)) {
+          clearExitAction();
           setToast({
             type: "error",
             message: "This booking has expired and can no longer be confirmed.",
@@ -901,6 +917,7 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
         message: `Approved for ${playerLabel}. Confirmation sent.`,
       });
     } catch (err) {
+      clearExitAction();
       console.error("Operations Desk approve failed:", err);
       setToast({
         type: "error",
@@ -923,6 +940,7 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
 
   const executeReject = async (booking: Booking) => {
     setProcessingId(booking.id);
+    setExitActionById((prev) => ({ ...prev, [booking.id]: "rejected" }));
     const trimmedNote = rejectNote.trim().slice(0, 180);
     const finalReason = trimmedNote || "Declined by Pitch Manager";
 
@@ -949,6 +967,12 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
         message: `Rejected request for ${playerLabel}. Slot reopened & player notified.`,
       });
     } catch (err) {
+      setExitActionById((prev) => {
+        if (!(booking.id in prev)) return prev;
+        const next = { ...prev };
+        delete next[booking.id];
+        return next;
+      });
       console.error("Operations Desk reject failed:", err);
       setToast({
         type: "error",
@@ -1300,22 +1324,30 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
         <div
           role="tablist"
           aria-label="Operations Desk View"
-          className="lg:hidden grid grid-cols-2 p-1 rounded-xl bg-surface-card border border-border-subtle"
+          className="lg:hidden grid grid-cols-2 p-1 rounded-xl tab-track-premium"
         >
           <button
             type="button"
             role="tab"
             aria-selected={mobilePane === "QUEUE"}
             onClick={() => setMobilePane("QUEUE")}
-            className={`min-h-[42px] px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+            className={`relative min-h-[42px] px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
               mobilePane === "QUEUE"
-                ? "bg-primary-lime text-[#0A1006] font-extrabold shadow-xs"
+                ? "text-[#0A1006] font-extrabold"
                 : "text-text-secondary hover:text-text-primary"
             }`}
           >
-            <span>Needs Action</span>
+            {mobilePane === "QUEUE" && (
+              <motion.span
+                layoutId="owner-mobile-pane-pill"
+                transition={TAB_SPRING}
+                aria-hidden="true"
+                className="absolute inset-0 rounded-lg bg-primary-lime tab-active-lime-shadow pointer-events-none"
+              />
+            )}
+            <span className="relative z-10">Needs Action</span>
             <span
-              className={`px-1.5 py-0.5 rounded-md text-[11px] font-extrabold tabular-nums ${
+              className={`relative z-10 px-1.5 py-0.5 rounded-md text-[11px] font-extrabold tabular-nums ${
                 mobilePane === "QUEUE"
                   ? "bg-black/15 text-[#0A1006]"
                   : allPendingItems.length > 0
@@ -1331,14 +1363,22 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
             role="tab"
             aria-selected={mobilePane === "AVAILABILITY"}
             onClick={() => setMobilePane("AVAILABILITY")}
-            className={`min-h-[42px] px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+            className={`relative min-h-[42px] px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
               mobilePane === "AVAILABILITY"
-                ? "bg-primary-lime text-[#0A1006] font-extrabold shadow-xs"
+                ? "text-[#0A1006] font-extrabold"
                 : "text-text-secondary hover:text-text-primary"
             }`}
           >
-            <Calendar size={14} />
-            <span>Availability</span>
+            {mobilePane === "AVAILABILITY" && (
+              <motion.span
+                layoutId="owner-mobile-pane-pill"
+                transition={TAB_SPRING}
+                aria-hidden="true"
+                className="absolute inset-0 rounded-lg bg-primary-lime tab-active-lime-shadow pointer-events-none"
+              />
+            )}
+            <Calendar size={14} className="relative z-10" />
+            <span className="relative z-10">Availability</span>
           </button>
         </div>
 
@@ -1414,7 +1454,7 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
             mobilePane === "QUEUE" ? "block" : "hidden lg:block"
           }`}
         >
-          <div className="rounded-2xl bg-surface-card border border-border-subtle overflow-hidden">
+          <div className="rounded-2xl bg-surface-card border border-border-subtle card-elevated overflow-hidden">
             {/* Queue Header + Filter Strip */}
             <div className="p-4 border-b border-border-subtle space-y-3">
               <div className="flex items-center justify-between gap-2">
@@ -1442,99 +1482,178 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
               </div>
 
               {/* Filter Tabs */}
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <div className="inline-flex items-center gap-1 p-1 rounded-xl tab-track-premium overflow-x-auto no-scrollbar max-w-full">
                 {(
                   [
                     { id: "ALL", label: "All", count: allPendingItems.length },
                     { id: "PROOF", label: "Proof Sent", count: proofSentCount },
                     { id: "HOLD", label: "Unpaid Hold", count: unpaidHoldCount },
                   ] as const
-                ).map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => setQueueFilter(f.id)}
-                    className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-bold transition-all shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
-                      queueFilter === f.id
-                        ? "bg-text-primary text-app-base"
-                        : "bg-surface-raised text-text-secondary hover:text-text-primary border border-border-subtle"
-                    }`}
-                  >
-                    <span>{f.label}</span>
-                    <span className="tabular-nums opacity-75">{f.count}</span>
-                  </button>
-                ))}
+                ).map((f) => {
+                  const isSelected = queueFilter === f.id;
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setQueueFilter(f.id)}
+                      className={`relative min-h-[34px] px-3 py-1 rounded-lg text-xs font-bold transition-colors shrink-0 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                        isSelected
+                          ? "text-text-primary font-extrabold"
+                          : "text-text-secondary hover:text-text-primary"
+                      }`}
+                    >
+                      {isSelected && (
+                        <motion.span
+                          layoutId="owner-queue-filter-pill"
+                          transition={TAB_SPRING}
+                          aria-hidden="true"
+                          className="absolute inset-0 rounded-lg bg-surface-card tab-active-shadow pointer-events-none"
+                        />
+                      )}
+                      <span className="relative z-10">{f.label}</span>
+                      <span className="relative z-10 tabular-nums opacity-75">{f.count}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             {/* Queue Body */}
-            <div className="divide-y divide-border-subtle lg:max-h-[calc(100vh-15.5rem)] lg:overflow-y-auto">
-              {filteredPendingItems.length === 0 ? (
-                <div className="p-8 text-center space-y-3">
-                  <div className="w-11 h-11 mx-auto rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
-                    <Inbox size={22} />
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-sm font-extrabold text-text-primary">
-                      {allPendingItems.length === 0
-                        ? "All caught up"
-                        : "No requests in this filter"}
-                    </p>
-                    <p className="text-xs text-text-secondary max-w-xs mx-auto leading-relaxed">
-                      {allPendingItems.length === 0
-                        ? "New player bookings and Mobile Money proofs will appear here automatically."
-                        : "Switch to All to see other waiting requests."}
-                    </p>
-                  </div>
-                  {allPendingItems.length === 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setMobilePane("AVAILABILITY")}
-                      className="lg:hidden min-h-[40px] px-4 py-2 rounded-xl bg-surface-raised border border-border-subtle text-xs font-bold text-text-primary cursor-pointer"
-                    >
-                      Open Live Availability
-                    </button>
-                  )}
-                </div>
-              ) : (
-                filteredPendingItems.map(({ booking, variant }) => {
-                  const isSelected = selectedBookingId === booking.id;
-                  const isProcessing = processingId === booking.id;
-                  const isRejecting = rejectingId === booking.id;
-                  const isConflictConfirming = conflictApproveId === booking.id;
-                  const conflict = conflictAnalysis.get(booking.id);
-                  const playerName =
-                    booking.userName || (booking as any).playerName || "Player";
-                  const playerPhone =
-                    (booking as any).userPhone || (booking as any).playerPhone || "";
-                  const pitchLabel =
-                    pitchNameById.get(booking.pitchId || booking.turfId || "") ||
-                    booking.pitchName ||
-                    booking.turfName ||
-                    "Pitch";
-                  const dateBadge = formatShortDate(
-                    booking.date,
-                    todayStr,
-                    tomorrowStr
-                  );
-                  const timeSpan = formatBookingTimeSpan(booking);
-                  const moneyText = formatMoneySummary(booking, "WAITING", variant);
-                  const holdLeft =
-                    variant === "Not paid yet"
-                      ? formatHoldRemaining(booking.holdExpiresAt)
-                      : null;
-                  const txRef = (booking as any).transactionRef as string | undefined;
+            <div className="relative overflow-x-hidden divide-y divide-border-subtle lg:max-h-[calc(100vh-15.5rem)] lg:overflow-y-auto">
+              <AnimatePresence mode="popLayout" initial={false} custom={exitActionById}>
+                {filteredPendingItems.length === 0 ? (
+                  <motion.div
+                    key="queue-empty"
+                    layout="position"
+                    initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: prefersReducedMotion ? 0 : -6 }}
+                    transition={{ duration: prefersReducedMotion ? 0.1 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+                    className="p-8 text-center space-y-3"
+                  >
+                    <div className="w-11 h-11 mx-auto rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
+                      <Inbox size={22} />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-sm font-extrabold text-text-primary">
+                        {allPendingItems.length === 0
+                          ? "All caught up"
+                          : "No requests in this filter"}
+                      </p>
+                      <p className="text-xs text-text-secondary max-w-xs mx-auto leading-relaxed">
+                        {allPendingItems.length === 0
+                          ? "New player bookings and Mobile Money proofs will appear here automatically."
+                          : "Switch to All to see other waiting requests."}
+                      </p>
+                    </div>
+                    {allPendingItems.length === 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setMobilePane("AVAILABILITY")}
+                        className="lg:hidden min-h-[40px] px-4 py-2 rounded-xl bg-surface-raised border border-border-subtle text-xs font-bold text-text-primary cursor-pointer"
+                      >
+                        Open Live Availability
+                      </button>
+                    )}
+                  </motion.div>
+                ) : (
+                  filteredPendingItems.map(({ booking, variant }) => {
+                    const isSelected = selectedBookingId === booking.id;
+                    const isProcessing = processingId === booking.id;
+                    const isRejecting = rejectingId === booking.id;
+                    const isConflictConfirming = conflictApproveId === booking.id;
+                    const pendingExitAction = exitActionById[booking.id];
+                    const conflict = conflictAnalysis.get(booking.id);
+                    const playerName =
+                      booking.userName || (booking as any).playerName || "Player";
+                    const playerPhone =
+                      (booking as any).userPhone || (booking as any).playerPhone || "";
+                    const pitchLabel =
+                      pitchNameById.get(booking.pitchId || booking.turfId || "") ||
+                      booking.pitchName ||
+                      booking.turfName ||
+                      "Pitch";
+                    const dateBadge = formatShortDate(
+                      booking.date,
+                      todayStr,
+                      tomorrowStr
+                    );
+                    const timeSpan = formatBookingTimeSpan(booking);
+                    const moneyText = formatMoneySummary(booking, "WAITING", variant);
+                    const holdLeft =
+                      variant === "Not paid yet"
+                        ? formatHoldRemaining(booking.holdExpiresAt)
+                        : null;
+                    const txRef = (booking as any).transactionRef as string | undefined;
 
-                  return (
-                    <article
-                      key={booking.id}
-                      onClick={() => focusBookingOnSchedule(booking, false)}
-                      className={`p-4 transition-colors cursor-pointer relative ${
-                        isSelected
-                          ? "bg-primary-lime/[0.06] ring-1 ring-inset ring-primary-lime/40"
-                          : "hover:bg-surface-raised/60"
-                      }`}
-                    >
+                    return (
+                      <motion.article
+                        key={booking.id}
+                        layout="position"
+                        custom={exitActionById}
+                        variants={{
+                          initial: {
+                            opacity: 0,
+                            y: prefersReducedMotion ? 0 : 10,
+                            scale: prefersReducedMotion ? 1 : 0.985,
+                          },
+                          animate: {
+                            opacity: 1,
+                            x: 0,
+                            y: 0,
+                            scale: 1,
+                          },
+                          exit: (actionsMap: Record<string, "approved" | "rejected">) => {
+                            const action = actionsMap?.[booking.id];
+                            if (prefersReducedMotion) {
+                              return { opacity: 0, transition: { duration: 0.12 } };
+                            }
+                            if (action === "approved") {
+                              return {
+                                opacity: 0,
+                                x: 40,
+                                scale: 0.96,
+                                transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+                              };
+                            }
+                            if (action === "rejected") {
+                              return {
+                                opacity: 0,
+                                x: -40,
+                                scale: 0.96,
+                                transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
+                              };
+                            }
+                            return {
+                              opacity: 0,
+                              scale: 0.97,
+                              y: -6,
+                              transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },
+                            };
+                          },
+                        }}
+                        initial="initial"
+                        animate="animate"
+                        exit="exit"
+                        transition={{
+                          layout: prefersReducedMotion
+                            ? { duration: 0.01 }
+                            : { type: "spring", stiffness: 420, damping: 34, mass: 0.85 },
+                          opacity: { duration: 0.2 },
+                          y: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
+                          scale: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
+                        }}
+                        onClick={() => focusBookingOnSchedule(booking, false)}
+                        className={`p-4 transition-colors cursor-pointer relative ${
+                          pendingExitAction === "approved"
+                            ? "bg-emerald-500/[0.08] ring-1 ring-inset ring-emerald-500/40"
+                            : pendingExitAction === "rejected"
+                            ? "bg-red-500/[0.08] ring-1 ring-inset ring-red-500/35"
+                            : isSelected
+                            ? "bg-primary-lime/[0.06] ring-1 ring-inset ring-primary-lime/40"
+                            : "hover:bg-surface-raised/60"
+                        }`}
+                      >
                       {/* Top Row: Urgency Status + Date/Time */}
                       <div className="flex items-start justify-between gap-2 mb-2">
                         <div className="flex items-center gap-2 flex-wrap min-w-0">
@@ -1694,141 +1813,163 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
                       )}
 
                       {/* Conflict Safety Inline Bar (only if approving over an existing confirmed booking) */}
-                      {isConflictConfirming && (
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          className="mt-3 p-3 rounded-xl bg-red-500/10 border border-red-500/30 space-y-2.5"
-                        >
-                          <p className="text-xs font-bold text-red-600 dark:text-red-400">
-                            This hour already has a confirmed match. Approve anyway?
-                          </p>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={isProcessing}
-                              onClick={() => executeApprove(booking)}
-                              className="flex-1 min-h-[40px] rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
-                            >
-                              Approve Anyway
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConflictApproveId(null)}
-                              className="min-h-[40px] px-3 rounded-lg bg-surface-card border border-border-subtle text-xs font-bold text-text-secondary hover:text-text-primary cursor-pointer"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </div>
-                      )}
+                      <AnimatePresence initial={false}>
+                        {isConflictConfirming && (
+                          <motion.div
+                            key="conflict-confirm"
+                            initial={{ opacity: 0, height: 0, marginTop: 0 }}
+                            animate={{ opacity: 1, height: "auto", marginTop: 12 }}
+                            exit={{ opacity: 0, height: 0, marginTop: 0 }}
+                            transition={{ duration: prefersReducedMotion ? 0.08 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+                            onClick={(e) => e.stopPropagation()}
+                            className="overflow-hidden"
+                          >
+                            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 space-y-2.5">
+                              <p className="text-xs font-bold text-red-600 dark:text-red-400">
+                                This hour already has a confirmed match. Approve anyway?
+                              </p>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={isProcessing}
+                                  onClick={() => executeApprove(booking)}
+                                  className="flex-1 min-h-[40px] rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                                >
+                                  Approve Anyway
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConflictApproveId(null)}
+                                  className="min-h-[40px] px-3 rounded-lg bg-surface-card border border-border-subtle text-xs font-bold text-text-secondary hover:text-text-primary cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
 
                       {/* Compact Inline Reject Bar (Minimal Prompt: optional 1-line note + 1 tap confirm) */}
-                      {isRejecting ? (
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          className="mt-3 p-3 rounded-xl bg-surface-raised border border-red-500/30 space-y-2.5"
-                        >
-                          <input
-                            type="text"
-                            maxLength={180}
-                            value={rejectNote}
-                            onChange={(e) => setRejectNote(e.target.value)}
-                            placeholder="Optional note to player (e.g. Slot taken, try 7 PM)"
-                            autoFocus
-                            className="w-full min-h-[40px] px-3 rounded-lg bg-surface-card border border-border-subtle focus:border-red-500 text-xs text-text-primary outline-none placeholder:text-text-tertiary"
-                          />
-                          <div className="flex items-center gap-2">
+                      <AnimatePresence mode="wait" initial={false}>
+                        {isRejecting ? (
+                          <motion.div
+                            key="reject-inline"
+                            initial={{ opacity: 0, y: prefersReducedMotion ? 0 : -4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: prefersReducedMotion ? 0 : -4 }}
+                            transition={{ duration: prefersReducedMotion ? 0.08 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+                            onClick={(e) => e.stopPropagation()}
+                            className="mt-3 p-3 rounded-xl bg-surface-raised border border-red-500/30 space-y-2.5"
+                          >
+                            <input
+                              type="text"
+                              maxLength={180}
+                              value={rejectNote}
+                              onChange={(e) => setRejectNote(e.target.value)}
+                              placeholder="Optional note to player (e.g. Slot taken, try 7 PM)"
+                              autoFocus
+                              className="w-full min-h-[40px] px-3 rounded-lg bg-surface-card border border-border-subtle focus:border-red-500 text-xs text-text-primary outline-none placeholder:text-text-tertiary"
+                            />
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={isProcessing}
+                                onClick={() => executeReject(booking)}
+                                className="flex-1 min-h-[42px] px-3 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                              >
+                                {isProcessing ? (
+                                  <Loader2 size={14} className="animate-spin" />
+                                ) : (
+                                  <X size={14} strokeWidth={2.5} />
+                                )}
+                                <span>Confirm Reject</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isProcessing}
+                                onClick={() => {
+                                  setRejectingId(null);
+                                  setRejectNote("");
+                                }}
+                                className="min-h-[42px] px-3.5 rounded-lg bg-surface-card border border-border-subtle text-xs font-bold text-text-secondary hover:text-text-primary cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </motion.div>
+                        ) : (
+                          /* Primary Quick Action Row */
+                          <motion.div
+                            key="action-row"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: prefersReducedMotion ? 0.06 : 0.14 }}
+                            onClick={(e) => e.stopPropagation()}
+                            className="mt-3 flex items-center gap-2"
+                          >
                             <button
                               type="button"
                               disabled={isProcessing}
-                              onClick={() => executeReject(booking)}
-                              className="flex-1 min-h-[42px] px-3 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                              onClick={() => handleApproveClick(booking)}
+                              className="flex-1 min-h-[44px] px-3.5 rounded-xl bg-primary-lime hover:bg-[#9BE900] text-[#0A1006] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 btn-premium-cta active:scale-[0.98] cursor-pointer disabled:opacity-50"
                             >
                               {isProcessing ? (
-                                <Loader2 size={14} className="animate-spin" />
+                                <Loader2 size={15} className="animate-spin" />
                               ) : (
-                                <X size={14} strokeWidth={2.5} />
+                                <Check size={15} strokeWidth={2.8} />
                               )}
-                              <span>Confirm Reject</span>
+                              <span>Approve</span>
                             </button>
+
                             <button
                               type="button"
                               disabled={isProcessing}
                               onClick={() => {
-                                setRejectingId(null);
+                                setRejectingId(booking.id);
                                 setRejectNote("");
+                                setConflictApproveId(null);
                               }}
-                              className="min-h-[42px] px-3.5 rounded-lg bg-surface-card border border-border-subtle text-xs font-bold text-text-secondary hover:text-text-primary cursor-pointer"
+                              className="min-h-[44px] px-3.5 rounded-xl bg-surface-raised hover:bg-red-500/10 border border-border-subtle hover:border-red-500/35 text-text-primary hover:text-red-600 dark:hover:text-red-400 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
                             >
-                              Cancel
+                              <X size={15} strokeWidth={2.5} />
+                              <span>Reject</span>
                             </button>
-                          </div>
-                        </div>
-                      ) : (
-                        /* Primary Quick Action Row */
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          className="mt-3 flex items-center gap-2"
-                        >
-                          <button
-                            type="button"
-                            disabled={isProcessing}
-                            onClick={() => handleApproveClick(booking)}
-                            className="flex-1 min-h-[44px] px-3.5 rounded-xl bg-primary-lime hover:bg-[#9BE900] text-[#0A1006] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
-                          >
-                            {isProcessing ? (
-                              <Loader2 size={15} className="animate-spin" />
-                            ) : (
-                              <Check size={15} strokeWidth={2.8} />
-                            )}
-                            <span>Approve</span>
-                          </button>
 
-                          <button
-                            type="button"
-                            disabled={isProcessing}
-                            onClick={() => {
-                              setRejectingId(booking.id);
-                              setRejectNote("");
-                              setConflictApproveId(null);
-                            }}
-                            className="min-h-[44px] px-3.5 rounded-xl bg-surface-raised hover:bg-red-500/10 border border-border-subtle hover:border-red-500/35 text-text-primary hover:text-red-600 dark:hover:text-red-400 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-                          >
-                            <X size={15} strokeWidth={2.5} />
-                            <span>Reject</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={openingChatId === booking.id}
-                            onClick={() => handleChatPlayer(booking)}
-                            title="Message player"
-                            aria-label={`Message ${playerName}`}
-                            className="min-h-[44px] min-w-[44px] rounded-xl bg-surface-raised hover:bg-surface-card border border-border-subtle hover:border-border-prominent text-text-secondary hover:text-text-primary inline-flex items-center justify-center transition-colors cursor-pointer"
-                          >
-                            {openingChatId === booking.id ? (
-                              <Loader2 size={15} className="animate-spin" />
-                            ) : (
-                              <MessageSquare size={15} />
-                            )}
-                          </button>
-
-                          {playerPhone && (
-                            <a
-                              href={`tel:${playerPhone}`}
-                              title={`Call ${playerName}`}
-                              aria-label={`Call ${playerName}`}
-                              className="min-h-[44px] min-w-[44px] rounded-xl bg-surface-raised hover:bg-surface-card border border-border-subtle hover:border-border-prominent text-text-secondary hover:text-emerald-500 inline-flex items-center justify-center transition-colors"
+                            <button
+                              type="button"
+                              disabled={openingChatId === booking.id}
+                              onClick={() => handleChatPlayer(booking)}
+                              title="Message player"
+                              aria-label={`Message ${playerName}`}
+                              className="min-h-[44px] min-w-[44px] rounded-xl bg-surface-raised hover:bg-surface-card border border-border-subtle hover:border-border-prominent text-text-secondary hover:text-text-primary inline-flex items-center justify-center transition-colors cursor-pointer"
                             >
-                              <Phone size={15} />
-                            </a>
-                          )}
-                        </div>
-                      )}
-                    </article>
-                  );
-                })
-              )}
+                              {openingChatId === booking.id ? (
+                                <Loader2 size={15} className="animate-spin" />
+                              ) : (
+                                <MessageSquare size={15} />
+                              )}
+                            </button>
+
+                            {playerPhone && (
+                              <a
+                                href={`tel:${playerPhone}`}
+                                title={`Call ${playerName}`}
+                                aria-label={`Call ${playerName}`}
+                                className="min-h-[44px] min-w-[44px] rounded-xl bg-surface-raised hover:bg-surface-card border border-border-subtle hover:border-border-prominent text-text-secondary hover:text-emerald-500 inline-flex items-center justify-center transition-colors"
+                              >
+                                <Phone size={15} />
+                              </a>
+                            )}
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </motion.article>
+                    );
+                  })
+                )}
+              </AnimatePresence>
             </div>
           </div>
         </section>
@@ -1842,7 +1983,7 @@ export const OwnerToday: React.FC<OwnerTodayProps> = ({
             mobilePane === "AVAILABILITY" ? "block" : "hidden lg:block"
           }`}
         >
-          <div className="rounded-2xl bg-surface-card border border-border-subtle overflow-hidden">
+          <div className="rounded-2xl bg-surface-card border border-border-subtle card-elevated overflow-hidden">
             {/* Board Header: Pitch Switcher + Date Bar */}
             <div className="p-4 border-b border-border-subtle space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">

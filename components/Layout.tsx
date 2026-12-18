@@ -1,5 +1,6 @@
 import React from "react";
 import { motion, AnimatePresence } from "motion/react";
+import { NAV_SPRING, EASE_OUT_EXPO } from "../utils/motion";
 import {
   Calendar,
   CalendarCheck,
@@ -25,6 +26,8 @@ import {
   Repeat,
   Building,
   MessageSquare,
+  BarChart3,
+  TrendingUp,
 } from "lucide-react";
 import { FEATURES } from "../config/features";
 import { MobileBottomNav } from "./layout/MobileBottomNav";
@@ -255,10 +258,22 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
   };
   const isActive = (path: string, search?: string) => {
     if (search) {
-      if (search === "tab=Today" && location.pathname === "/owner" && !location.search.includes("tab=")) {
-        return true;
+      if (search === "tab=Today" && location.pathname === "/owner") {
+        const currentTab = new URLSearchParams(location.search).get("tab");
+        return !currentTab || currentTab === "Today" || currentTab === "Desk";
+      }
+      if (search === "tab=Reports" && location.pathname === "/owner") {
+        const currentTab = new URLSearchParams(location.search).get("tab");
+        return currentTab === "Reports" || currentTab === "Overview";
       }
       return location.pathname === path && location.search.includes(search);
+    }
+    if (path === "/owner/pitches") {
+      return (
+        location.pathname === "/owner/pitches" ||
+        location.pathname === "/owner/add-pitch" ||
+        location.pathname.startsWith("/owner/edit-pitch")
+      );
     }
     if (path === "/chat") {
       return location.pathname === "/chat" || location.pathname.startsWith("/chat/");
@@ -375,7 +390,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
     {
       path: "/owner",
       search: "tab=Today",
-      label: "Today",
+      label: "Operations Desk",
       icon: LayoutDashboard,
     },
     {
@@ -401,6 +416,18 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
       search: "tab=Finances",
       label: "Finances",
       icon: Wallet,
+    },
+    {
+      path: "/owner",
+      search: "tab=Reports",
+      label: "Reports",
+      icon: BarChart3,
+    },
+    {
+      path: "/owner",
+      search: "tab=Analytics",
+      label: "Analytics",
+      icon: TrendingUp,
     },
     {
       path: "/owner",
@@ -540,36 +567,44 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
                       onClick={() =>
                         navigate(link.search ? `${link.path}?${link.search}` : link.path)
                       }
-                      className={`relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-lime ${
+                      className={`relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-colors w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-lime active:scale-[0.985] ${
                         active
-                          ? "bg-nav-active-bg text-nav-active-text font-extrabold shadow-sm"
+                          ? "text-nav-active-text font-extrabold"
                           : "text-nav-text-muted hover:bg-white/[0.06] hover:text-nav-text"
                       }`}
                     >
+                      {active && (
+                        <motion.span
+                          layoutId="desktop-sidebar-active-pill"
+                          transition={NAV_SPRING}
+                          aria-hidden="true"
+                          className="absolute inset-0 rounded-xl bg-nav-active-bg nav-active-shadow border border-nav-active-text/20 pointer-events-none"
+                        />
+                      )}
                       <Icon
                         size={17}
                         strokeWidth={active ? 2.5 : 2}
-                        className={`shrink-0 transition-colors ${
-                          active ? "text-nav-active-text" : "text-nav-text-muted"
+                        className={`relative z-10 shrink-0 transition-transform duration-200 ${
+                          active ? "text-nav-active-text scale-105" : "text-nav-text-muted"
                         }`}
                       />
-                      <span className="truncate">{link.label}</span>
+                      <span className="relative z-10 truncate">{link.label}</span>
                       {isOwner && link.search === "tab=Today" && ownerWaitingCount > 0 ? (
                         <span
                           aria-label={`${ownerWaitingCount} waiting for approval`}
-                          className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#B91C1C] text-white text-xs font-extrabold tabular-nums leading-none"
+                          className="relative z-10 ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#B91C1C] text-white text-xs font-extrabold tabular-nums leading-none shadow-sm"
                         >
                           {ownerWaitingCount > 99 ? "99+" : ownerWaitingCount}
                         </span>
                       ) : (link.path === "/chat" || (isOwner && link.search === "tab=Messages")) && unreadCount > 0 ? (
                         <span
                           aria-label={`${unreadCount} unread conversations`}
-                          className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#B91C1C] text-white text-xs font-extrabold tabular-nums leading-none"
+                          className="relative z-10 ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#B91C1C] text-white text-xs font-extrabold tabular-nums leading-none shadow-sm"
                         >
                           {unreadCount > 99 ? "99+" : unreadCount}
                         </span>
                       ) : active ? (
-                        <div className="ml-auto w-1.5 h-1.5 bg-nav-active-text rounded-full shadow-[0_0_8px_#A8FF00]" />
+                        <div className="relative z-10 ml-auto w-1.5 h-1.5 bg-nav-active-text rounded-full shadow-[0_0_8px_#A8FF00]" />
                       ) : null}
                     </button>
                   );
@@ -687,44 +722,52 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
           </header>
         )}
         <EmailVerificationBanner variant="banner" />
-        {slotNotifs.length > 0 && (
-          <div className="bg-[#FACC15]/10 border-b border-[#FACC15]/30 text-text-primary px-4 py-3 flex flex-col sm:flex-row justify-between items-center sm:items-center gap-3 animate-fadeIn z-50">
-            <div className="flex gap-3 items-center">
-              <span className="material-symbols-outlined text-[#FACC15] text-[22px] shrink-0 animate-bounce">
-                notifications_active
-              </span>
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#FACC15]">
-                  slot available alert
-                </p>
-                <p className="text-xs font-medium text-text-primary">
-                  Slot on <strong className="text-[#FACC15]">{slotNotifs[0].date}</strong> at <strong className="text-[#FACC15]">{slotNotifs[0].time}</strong> is open at <strong>{slotNotifs[0].pitchName}</strong>!
-                </p>
+        <AnimatePresence>
+          {slotNotifs.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: -12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+              className="bg-[#FACC15]/10 border-b border-[#FACC15]/30 text-text-primary px-4 py-3 flex flex-col sm:flex-row justify-between items-center sm:items-center gap-3 z-50 shadow-sm"
+            >
+              <div className="flex gap-3 items-center">
+                <span className="material-symbols-outlined text-[#FACC15] text-[22px] shrink-0 animate-bounce">
+                  notifications_active
+                </span>
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#FACC15]">
+                    slot available alert
+                  </p>
+                  <p className="text-xs font-medium text-text-primary">
+                    Slot on <strong className="text-[#FACC15]">{slotNotifs[0].date}</strong> at <strong className="text-[#FACC15]">{slotNotifs[0].time}</strong> is open at <strong>{slotNotifs[0].pitchName}</strong>!
+                  </p>
+                </div>
               </div>
-            </div>
-            <div className="flex gap-2 w-full sm:w-auto shrink-0 justify-end">
-              <button
-                onClick={async () => {
-                  const notif = slotNotifs[0];
-                  await slotAlertService.markAsRead(notif.id);
-                  navigate(`/checkout/${notif.pitchId}?date=${notif.date}&time=${notif.time}`);
-                }}
-                className="px-3 py-1.5 bg-primary-lime text-accent-text font-bold text-xs rounded-full hover:bg-[#96E600] transition-colors active:scale-95 flex items-center gap-1 cursor-pointer"
-              >
-                Book now
-              </button>
-              <button
-                onClick={async () => {
-                  const notif = slotNotifs[0];
-                  await slotAlertService.markAsRead(notif.id);
-                }}
-                className="px-3 py-1.5 bg-surface-raised text-text-secondary hover:text-text-primary font-medium text-xs rounded-full hover:bg-border-subtle transition-colors active:scale-95 cursor-pointer"
-              >
-                Dismiss
-              </button>
-            </div>
-          </div>
-        )}
+              <div className="flex gap-2 w-full sm:w-auto shrink-0 justify-end">
+                <button
+                  onClick={async () => {
+                    const notif = slotNotifs[0];
+                    await slotAlertService.markAsRead(notif.id);
+                    navigate(`/checkout/${notif.pitchId}?date=${notif.date}&time=${notif.time}`);
+                  }}
+                  className="px-3 py-1.5 bg-primary-lime text-accent-text font-bold text-xs rounded-full hover:bg-[#96E600] btn-premium-cta flex items-center gap-1 cursor-pointer"
+                >
+                  Book now
+                </button>
+                <button
+                  onClick={async () => {
+                    const notif = slotNotifs[0];
+                    await slotAlertService.markAsRead(notif.id);
+                  }}
+                  className="px-3 py-1.5 bg-surface-raised text-text-secondary hover:text-text-primary font-medium text-xs rounded-full hover:bg-border-subtle transition-colors active:scale-95 cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
         <main id="main-content-scroll" className="flex-1 overflow-y-auto no-scrollbar scroll-smooth w-full">
           <div className={`w-full min-h-full lg:max-w-7xl lg:mx-auto overflow-x-hidden ${hideMobileNav ? "pb-10" : "pb-24 lg:pb-12"}`}>
             <AnimatePresence mode="wait">
@@ -770,97 +813,37 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
                 initial={{ y: "100%" }}
                 animate={{ y: 0 }}
                 exit={{ y: "100%" }}
-                transition={{ type: "spring", damping: 26, stiffness: 320 }}
-                className="fixed bottom-0 inset-x-0 bg-nav-bg border-t border-nav-border rounded-t-3xl p-5 z-50 lg:hidden shadow-2xl max-h-[85vh] overflow-y-auto text-nav-text"
+                transition={{ type: "spring", damping: 28, stiffness: 340 }}
+                className="fixed bottom-0 inset-x-0 bg-nav-bg border-t border-nav-border rounded-t-3xl px-5 pt-3 pb-5 z-50 lg:hidden shadow-[0_-18px_48px_rgba(0,0,0,0.45)] max-h-[85vh] overflow-y-auto text-nav-text"
               >
+                <div className="w-10 h-1 rounded-full bg-white/20 mx-auto mb-3" aria-hidden="true" />
                 <div className="flex items-center justify-between pb-3.5 border-b border-nav-border">
                   <div>
                     <h3 className="text-sm font-extrabold text-nav-text tracking-tight">Facility Ops & Actions</h3>
                     <p className="text-[11px] text-nav-text-muted">Quick access to all manager tools</p>
                   </div>
                   <button
+                    type="button"
                     onClick={() => setShowOwnerMoreMenu(false)}
-                    className="w-8 h-8 rounded-full bg-white/[0.06] flex items-center justify-center text-nav-text-muted hover:text-nav-text cursor-pointer active:scale-95"
+                    aria-label="Close manager menu"
+                    className="w-10 h-10 rounded-full bg-white/[0.06] flex items-center justify-center text-nav-text-muted hover:text-nav-text cursor-pointer active:scale-95"
                   >
                     <X size={16} />
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5 py-4">
+                <div className="grid grid-cols-2 gap-2.5 py-4 max-h-[60vh] overflow-y-auto">
                   <button
-                    onClick={() => {
-                      setShowOwnerMoreMenu(false);
-                      navigate("/owner-profile");
-                    }}
-                    className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.04] border border-nav-border hover:border-nav-active-text/40 text-left transition-colors cursor-pointer active:scale-98"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-nav-active-bg text-nav-active-text flex items-center justify-center shrink-0">
-                      <Building size={16} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-nav-text truncate">Business Profile</p>
-                      <p className="text-[10px] text-nav-text-muted truncate">MoMo & banking</p>
-                    </div>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setShowOwnerMoreMenu(false);
-                      navigate("/owner?tab=Staff");
-                    }}
-                    className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.04] border border-nav-border hover:border-nav-active-text/40 text-left transition-colors cursor-pointer active:scale-98"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-nav-owner-tint text-nav-owner flex items-center justify-center shrink-0">
-                      <Users size={16} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-nav-text truncate">Staff & Crew</p>
-                      <p className="text-[10px] text-nav-text-muted truncate">Pitch caretakers</p>
-                    </div>
-                  </button>
-
-                  {FEATURES.tournaments && (
-                    <button
-                      onClick={() => {
-                        setShowOwnerMoreMenu(false);
-                        navigate("/tournament");
-                      }}
-                      className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.04] border border-nav-border hover:border-nav-active-text/40 text-left transition-colors cursor-pointer active:scale-98"
-                    >
-                      <div className="w-8 h-8 rounded-lg bg-[#FACC15]/10 text-[#FACC15] flex items-center justify-center shrink-0">
-                        <Trophy size={16} />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-nav-text truncate">Tournaments</p>
-                        <p className="text-[10px] text-nav-text-muted truncate">Public events</p>
-                      </div>
-                    </button>
-                  )}
-
-                  {FEATURES.matchInvites && (
-                    <button
-                      onClick={() => {
-                        setShowOwnerMoreMenu(false);
-                        navigate("/invitations");
-                      }}
-                      className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.04] border border-nav-border hover:border-nav-active-text/40 text-left transition-colors cursor-pointer active:scale-98"
-                    >
-                      <div className="w-8 h-8 rounded-lg bg-nav-admin-tint text-nav-admin flex items-center justify-center shrink-0">
-                        <Mail size={16} />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-nav-text truncate">Proposals</p>
-                        <p className="text-[10px] text-nav-text-muted truncate">Match invites</p>
-                      </div>
-                    </button>
-                  )}
-
-                  <button
+                    type="button"
                     onClick={() => {
                       setShowOwnerMoreMenu(false);
                       navigate("/owner?tab=Messages");
                     }}
-                    className="relative flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.04] border border-nav-border hover:border-nav-active-text/40 text-left transition-colors cursor-pointer active:scale-98"
+                    className={`relative flex items-center gap-2.5 p-3 rounded-xl border text-left transition-colors cursor-pointer active:scale-98 ${
+                      isActive("/owner", "tab=Messages")
+                        ? "bg-nav-active-bg border-nav-active-text/50"
+                        : "bg-white/[0.04] border-nav-border hover:border-nav-active-text/40"
+                    }`}
                   >
                     <div className="w-8 h-8 rounded-lg bg-nav-owner-tint text-nav-owner flex items-center justify-center shrink-0">
                       <MessageSquare size={16} />
@@ -880,11 +863,100 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
                   </button>
 
                   <button
+                    type="button"
+                    onClick={() => {
+                      setShowOwnerMoreMenu(false);
+                      navigate("/owner?tab=Reports");
+                    }}
+                    className={`flex items-center gap-2.5 p-3 rounded-xl border text-left transition-colors cursor-pointer active:scale-98 ${
+                      isActive("/owner", "tab=Reports")
+                        ? "bg-nav-active-bg border-nav-active-text/50"
+                        : "bg-white/[0.04] border-nav-border hover:border-nav-active-text/40"
+                    }`}
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-nav-active-bg text-nav-active-text flex items-center justify-center shrink-0">
+                      <BarChart3 size={16} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-nav-text truncate">Reports & KPIs</p>
+                      <p className="text-[10px] text-nav-text-muted truncate">Occupancy & totals</p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowOwnerMoreMenu(false);
+                      navigate("/owner?tab=Analytics");
+                    }}
+                    className={`flex items-center gap-2.5 p-3 rounded-xl border text-left transition-colors cursor-pointer active:scale-98 ${
+                      isActive("/owner", "tab=Analytics")
+                        ? "bg-nav-active-bg border-nav-active-text/50"
+                        : "bg-white/[0.04] border-nav-border hover:border-nav-active-text/40"
+                    }`}
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-nav-owner-tint text-nav-owner flex items-center justify-center shrink-0">
+                      <TrendingUp size={16} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-nav-text truncate">Analytics</p>
+                      <p className="text-[10px] text-nav-text-muted truncate">Peak hours & trends</p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowOwnerMoreMenu(false);
+                      navigate("/owner?tab=Staff");
+                    }}
+                    className={`flex items-center gap-2.5 p-3 rounded-xl border text-left transition-colors cursor-pointer active:scale-98 ${
+                      isActive("/owner", "tab=Staff")
+                        ? "bg-nav-active-bg border-nav-active-text/50"
+                        : "bg-white/[0.04] border-nav-border hover:border-nav-active-text/40"
+                    }`}
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-nav-owner-tint text-nav-owner flex items-center justify-center shrink-0">
+                      <Users size={16} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-nav-text truncate">Staff & Crew</p>
+                      <p className="text-[10px] text-nav-text-muted truncate">Pitch caretakers</p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowOwnerMoreMenu(false);
+                      navigate("/owner-profile");
+                    }}
+                    className={`flex items-center gap-2.5 p-3 rounded-xl border text-left transition-colors cursor-pointer active:scale-98 ${
+                      isActive("/owner-profile")
+                        ? "bg-nav-active-bg border-nav-active-text/50"
+                        : "bg-white/[0.04] border-nav-border hover:border-nav-active-text/40"
+                    }`}
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-nav-active-bg text-nav-active-text flex items-center justify-center shrink-0">
+                      <Building size={16} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-nav-text truncate">Manager Profile</p>
+                      <p className="text-[10px] text-nav-text-muted truncate">Account & MoMo info</p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => {
                       setShowOwnerMoreMenu(false);
                       navigate("/owner?tab=Guide");
                     }}
-                    className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.04] border border-nav-border hover:border-nav-active-text/40 text-left transition-colors cursor-pointer active:scale-98"
+                    className={`flex items-center gap-2.5 p-3 rounded-xl border text-left transition-colors cursor-pointer active:scale-98 ${
+                      isActive("/owner", "tab=Guide")
+                        ? "bg-nav-active-bg border-nav-active-text/50"
+                        : "bg-white/[0.04] border-nav-border hover:border-nav-active-text/40"
+                    }`}
                   >
                     <div className="w-8 h-8 rounded-lg bg-nav-active-bg text-nav-active-text flex items-center justify-center shrink-0">
                       <Compass size={16} />
@@ -895,19 +967,62 @@ export const Layout: React.FC<LayoutProps> = ({ children, ownerWaitingCount = 0 
                     </div>
                   </button>
 
+                  {FEATURES.tournaments && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowOwnerMoreMenu(false);
+                        navigate("/tournament");
+                      }}
+                      className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.04] border border-nav-border hover:border-nav-active-text/40 text-left transition-colors cursor-pointer active:scale-98"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-[#FACC15]/10 text-[#FACC15] flex items-center justify-center shrink-0">
+                        <Trophy size={16} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-nav-text truncate">Tournaments</p>
+                        <p className="text-[10px] text-nav-text-muted truncate">Public events</p>
+                      </div>
+                    </button>
+                  )}
+
+                  {FEATURES.matchInvites && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowOwnerMoreMenu(false);
+                        navigate("/invitations");
+                      }}
+                      className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.04] border border-nav-border hover:border-nav-active-text/40 text-left transition-colors cursor-pointer active:scale-98"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-nav-admin-tint text-nav-admin flex items-center justify-center shrink-0">
+                        <Mail size={16} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-nav-text truncate">Proposals</p>
+                        <p className="text-[10px] text-nav-text-muted truncate">Match invites</p>
+                      </div>
+                    </button>
+                  )}
+
                   <button
+                    type="button"
                     onClick={() => {
                       setShowOwnerMoreMenu(false);
                       navigate("/owner?tab=Settings");
                     }}
-                    className="flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.04] border border-nav-border hover:border-nav-active-text/40 text-left transition-colors cursor-pointer col-span-2 active:scale-98"
+                    className={`flex items-center gap-2.5 p-3 rounded-xl border text-left transition-colors cursor-pointer col-span-2 active:scale-98 ${
+                      isActive("/owner", "tab=Settings")
+                        ? "bg-nav-active-bg border-nav-active-text/50"
+                        : "bg-white/[0.04] border-nav-border hover:border-nav-active-text/40"
+                    }`}
                   >
                     <div className="w-8 h-8 rounded-lg bg-white/[0.06] text-nav-text-muted flex items-center justify-center shrink-0 border border-nav-border">
                       <Settings size={16} />
                     </div>
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-nav-text truncate">Venue Settings & Policies</p>
-                      <p className="text-[10px] text-nav-text-muted truncate">Operating hours, rules, & cancellation terms</p>
+                      <p className="text-[10px] text-nav-text-muted truncate">Operating hours, MoMo details, & cancellation terms</p>
                     </div>
                   </button>
                 </div>

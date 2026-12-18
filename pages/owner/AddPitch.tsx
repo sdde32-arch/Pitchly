@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { motion } from 'motion/react';
+import { TAB_SPRING } from '../../utils/motion';
 import { Layout } from '../../components/Layout';
 import { useUser } from '../../context/UserContext';
 import { PitchStatus } from '../../types';
@@ -752,35 +754,45 @@ export const AddPitch: React.FC = () => {
           )}
 
           {/* Step Progress / Section Quick Links */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-3 mb-6 border-b border-border-subtle">
-            {[
-              { id: 'info', label: '1. Facility & Contact', icon: Info },
-              { id: 'location', label: '2. Location & Map', icon: MapPin },
-              { id: 'specs', label: '3. Specs & Hours', icon: Layers },
-              { id: 'pricing', label: '4. Pricing & MoMo', icon: DollarSign },
-              { id: 'amenities', label: '5. Amenities', icon: Sparkles },
-              { id: 'rules', label: '6. Pitch Rules', icon: FileText },
-              { id: 'media', label: '7. Photo Gallery', icon: ImageIcon },
-              { id: 'preview', label: '8. Player Preview', icon: Eye }
-            ].map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id as any)}
-                  className={`px-3 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 transition-all cursor-pointer ${
-                    isActive
-                      ? 'bg-primary-lime text-accent-text shadow-sm shadow-primary-lime/20'
-                      : 'bg-surface-raised text-text-secondary hover:text-text-primary border border-border-subtle/50'
-                  }`}
-                >
-                  <Icon size={14} />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
+          <div className="mb-6">
+            <div className="flex items-center gap-1 p-1.5 rounded-2xl tab-track-premium overflow-x-auto no-scrollbar">
+              {[
+                { id: 'info', label: '1. Facility & Contact', icon: Info },
+                { id: 'location', label: '2. Location & Map', icon: MapPin },
+                { id: 'specs', label: '3. Specs & Hours', icon: Layers },
+                { id: 'pricing', label: '4. Pricing & MoMo', icon: DollarSign },
+                { id: 'amenities', label: '5. Amenities', icon: Sparkles },
+                { id: 'rules', label: '6. Pitch Rules', icon: FileText },
+                { id: 'media', label: '7. Photo Gallery', icon: ImageIcon },
+                { id: 'preview', label: '8. Player Preview', icon: Eye }
+              ].map((tab) => {
+                const Icon = tab.icon;
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id as any)}
+                    className={`relative px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
+                      isActive
+                        ? 'text-accent-text'
+                        : 'text-text-secondary hover:text-text-primary'
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="add-pitch-step-tab"
+                        transition={TAB_SPRING}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-xl bg-primary-lime tab-active-lime-shadow pointer-events-none"
+                      />
+                    )}
+                    <Icon size={14} className="relative z-10" />
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">

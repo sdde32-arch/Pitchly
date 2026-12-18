@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { motion } from "motion/react";
+import { TAB_SPRING } from "../../utils/motion";
 import { OwnerService } from "../../services/owner";
 import { refundService } from "../../services/refundService";
 import { RefundRequest, RefundRequestStatus } from "../../types/firebase";
@@ -36,6 +38,7 @@ export const FinanceManager: React.FC = () => {
   const ownerId = userProfile?.id || user?.uid || "";
   const [financials, setFinancials] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [filterMethod, setFilterMethod] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -48,6 +51,7 @@ export const FinanceManager: React.FC = () => {
   const [refundTxRefInput, setRefundTxRefInput] = useState("");
   const [refundNotesInput, setRefundNotesInput] = useState("");
   const [updatingRefund, setUpdatingRefund] = useState(false);
+  const [refundFeedback, setRefundFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [previewProofUrl, setPreviewProofUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -63,10 +67,13 @@ export const FinanceManager: React.FC = () => {
   }, [ownerId]);
 
   const loadFinancials = async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
       setFinancials(await OwnerService.getFinancials());
     } catch (e) {
       console.error("Error loading financials:", e);
+      setLoadError("Could not load financial records. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -89,10 +96,29 @@ export const FinanceManager: React.FC = () => {
   if (loading) {
     return (
       <div className="space-y-4 md:space-y-6">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="bg-surface-card rounded-2xl p-6 border border-border-subtle h-64 animate-pulse" />
-          <div className="bg-surface-card rounded-2xl p-6 border border-border-subtle h-64 animate-pulse" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-surface-card rounded-2xl p-5 border border-border-subtle h-28 animate-pulse" />
+          <div className="bg-surface-card rounded-2xl p-5 border border-border-subtle h-28 animate-pulse" />
+          <div className="bg-surface-card rounded-2xl p-5 border border-border-subtle h-28 animate-pulse" />
+          <div className="bg-surface-card rounded-2xl p-5 border border-border-subtle h-28 animate-pulse" />
         </div>
+        <div className="bg-surface-card rounded-2xl p-6 border border-border-subtle h-64 animate-pulse" />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="bg-surface-card border border-status-error/40 rounded-2xl p-6 text-center space-y-3">
+        <AlertCircle size={28} className="mx-auto text-status-error" />
+        <p className="text-sm font-bold text-text-primary">{loadError}</p>
+        <button
+          type="button"
+          onClick={() => void loadFinancials()}
+          className="min-h-[44px] px-4 py-2 rounded-xl bg-cta-bg hover:bg-cta-bg-hover text-cta-text text-xs font-extrabold cursor-pointer"
+        >
+          Retry
+        </button>
       </div>
     );
   }
@@ -101,7 +127,6 @@ export const FinanceManager: React.FC = () => {
   const pendingRevenue = financials?.pendingRevenue || 0;
   const confirmedCount = financials?.confirmedCount || 0;
   const pendingCount = financials?.pendingCount || 0;
-  const totalBookingsCount = financials?.totalBookingsCount || 0;
 
   const momoRevenue = financials?.momoRevenue || 0;
   const airtelRevenue = financials?.airtelRevenue || 0;
@@ -111,6 +136,7 @@ export const FinanceManager: React.FC = () => {
     e.preventDefault();
     if (!activeRefundAction || updatingRefund) return;
     setUpdatingRefund(true);
+    setRefundFeedback(null);
     try {
       await refundService.updateStatus(activeRefundAction.request.id, {
         status: activeRefundAction.targetStatus,
@@ -118,11 +144,19 @@ export const FinanceManager: React.FC = () => {
         refundTxRef: refundTxRefInput.trim() || undefined,
         reviewedBy: ownerId,
       });
+      setRefundFeedback({
+        type: "success",
+        text: `Refund request for ${activeRefundAction.request.playerName} marked as ${activeRefundAction.targetStatus.toLowerCase()}.`,
+      });
       setActiveRefundAction(null);
       setRefundTxRefInput("");
       setRefundNotesInput("");
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to update refund status:", err);
+      setRefundFeedback({
+        type: "error",
+        text: err?.message || "Could not update refund request. Please try again.",
+      });
     } finally {
       setUpdatingRefund(false);
     }
@@ -187,7 +221,7 @@ export const FinanceManager: React.FC = () => {
     }
     if (status === "PAYMENT_SUBMITTED") {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#FACC15]/15 text-[#FACC15] border border-[#FACC15]/30 animate-pulse">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#FACC15]/15 text-[#CA8A04] dark:text-[#FACC15] border border-[#FACC15]/30">
           <Clock size={11} /> Needs Verification
         </span>
       );
@@ -201,37 +235,60 @@ export const FinanceManager: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-fadeIn font-sans w-full">
-      {/* DIRECT SETTLEMENT ARCHITECTURE EDUCATIONAL HERO */}
-      <div className="bg-surface-card border border-border-subtle rounded-2xl p-5 sm:p-6 shadow-sm relative overflow-hidden">
+      {/* DIRECT SETTLEMENT SUMMARY BANNER */}
+      <div className="bg-surface-card border border-border-subtle rounded-2xl p-5 sm:p-6 shadow-xs relative overflow-hidden">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1.5 max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-primary-lime/15 text-primary-lime border border-primary-lime/30">
-              <ShieldCheck size={12} /> Direct Non-Custodial Marketplace
-            </div>
-            <h2 className="text-lg sm:text-xl font-extrabold text-text-primary tracking-tight">
-              Direct Settlement Ledger & Revenue Telemetry
+          <div className="space-y-1 max-w-2xl">
+            <h2 className="text-base sm:text-lg font-extrabold text-text-primary tracking-tight flex items-center gap-2">
+              <ShieldCheck size={18} className="text-primary-lime shrink-0" />
+              <span>Direct Payment Ledger</span>
             </h2>
             <p className="text-xs text-text-secondary leading-relaxed">
               Players pay your MTN Mobile Money number, Airtel Money number, or in cash at your venue directly. Pitchly
-              records the booking amounts and payment statuses shown below.
+              tracks every booking amount, payment reference, and refund request below.
             </p>
           </div>
 
           <button
-            onClick={() => navigate("/owner-profile")}
-            className="px-4 py-2.5 bg-surface-raised hover:bg-border-subtle border border-border-subtle text-text-primary font-bold text-xs rounded-xl flex items-center justify-center gap-2 shrink-0 transition-all cursor-pointer active:scale-95"
+            type="button"
+            onClick={() => navigate("/owner?tab=Settings")}
+            className="min-h-[44px] px-4 py-2.5 bg-surface-raised hover:bg-border-subtle border border-border-subtle text-text-primary font-bold text-xs rounded-xl flex items-center justify-center gap-2 shrink-0 transition-all cursor-pointer active:scale-95"
           >
             <Building size={14} className="text-primary-lime" />
-            <span>Payment Numbers</span>
+            <span>Edit MoMo Numbers</span>
             <ChevronRight size={14} className="text-text-tertiary" />
           </button>
         </div>
       </div>
 
+      {refundFeedback && (
+        <div
+          role={refundFeedback.type === "error" ? "alert" : "status"}
+          className={`p-3.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${
+            refundFeedback.type === "success"
+              ? "bg-status-success-tint border-status-success/40 text-status-success"
+              : "bg-status-error-tint border-status-error/40 text-status-error"
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            {refundFeedback.type === "success" ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
+            {refundFeedback.text}
+          </span>
+          <button
+            type="button"
+            onClick={() => setRefundFeedback(null)}
+            aria-label="Dismiss notice"
+            className="p-1 rounded-md hover:bg-black/10 cursor-pointer"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
       {/* METRIC KPI BENTO */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Total Confirmed Revenue */}
-        <div className="bg-surface-card border border-border-subtle rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between">
+        <div className="bg-surface-card border border-border-subtle rounded-2xl p-4 sm:p-5 card-premium-hover flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary">
               Confirmed Direct Revenue
@@ -241,39 +298,40 @@ export const FinanceManager: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <span className="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight">
+            <span className="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight tabular-nums">
               UGX {confirmedRevenue.toLocaleString()}
             </span>
-            <p className="text-[11px] text-[#22C55E] font-semibold mt-0.5">
+            <p className="text-[11px] text-[#15803D] dark:text-[#22C55E] font-semibold mt-0.5 tabular-nums">
               Across {confirmedCount} confirmed matches
             </p>
           </div>
         </div>
 
-        {/* Card 2: Pending Owner Verification */}
-        <div className="bg-surface-card border border-border-subtle rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between">
+        {/* Card 2: Pending Manager Verification */}
+        <div className="bg-surface-card border border-border-subtle rounded-2xl p-4 sm:p-5 card-premium-hover flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary">
               Pending Verification
             </span>
-            <div className="w-8 h-8 rounded-lg bg-[#FACC15]/10 text-[#FACC15] flex items-center justify-center border border-[#FACC15]/20">
+            <div className="w-8 h-8 rounded-lg bg-[#FACC15]/10 text-[#CA8A04] dark:text-[#FACC15] flex items-center justify-center border border-[#FACC15]/20">
               <Clock size={16} />
             </div>
           </div>
           <div className="mt-3">
-            <span className="text-2xl sm:text-3xl font-extrabold text-[#FACC15] tracking-tight">
+            <span className="text-2xl sm:text-3xl font-extrabold text-[#CA8A04] dark:text-[#FACC15] tracking-tight tabular-nums">
               UGX {pendingRevenue.toLocaleString()}
             </span>
             <div className="flex items-center justify-between mt-1">
-              <p className="text-[11px] text-text-tertiary">
+              <p className="text-[11px] text-text-tertiary tabular-nums">
                 {pendingCount} awaiting approval
               </p>
               {pendingCount > 0 && (
                 <button
-                  onClick={() => navigate("/owner?tab=Bookings")}
-                  className="text-[10px] font-bold text-primary-lime hover:underline cursor-pointer"
+                  type="button"
+                  onClick={() => navigate("/owner?tab=Today")}
+                  className="text-[11px] font-bold text-primary-lime hover:underline cursor-pointer"
                 >
-                  Verify Now &rarr;
+                  Open Desk &rarr;
                 </button>
               )}
             </div>
@@ -281,7 +339,7 @@ export const FinanceManager: React.FC = () => {
         </div>
 
         {/* Card 3: Mobile Money Volume (MTN + Airtel) */}
-        <div className="bg-surface-card border border-border-subtle rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between">
+        <div className="bg-surface-card border border-border-subtle rounded-2xl p-4 sm:p-5 card-premium-hover flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary">
               Direct Mobile Money
@@ -291,10 +349,10 @@ export const FinanceManager: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <span className="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight">
+            <span className="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight tabular-nums">
               UGX {(momoRevenue + airtelRevenue).toLocaleString()}
             </span>
-            <div className="flex items-center gap-2 mt-1 text-[10px] text-text-tertiary">
+            <div className="flex items-center gap-2 mt-1 text-[10px] text-text-tertiary tabular-nums">
               <span>MTN: UGX {momoRevenue.toLocaleString()}</span>
               <span>·</span>
               <span>Airtel: UGX {airtelRevenue.toLocaleString()}</span>
@@ -303,7 +361,7 @@ export const FinanceManager: React.FC = () => {
         </div>
 
         {/* Card 4: Cash at Venue */}
-        <div className="bg-surface-card border border-border-subtle rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between">
+        <div className="bg-surface-card border border-border-subtle rounded-2xl p-4 sm:p-5 card-premium-hover flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary">
               Direct Cash at Pitch
@@ -313,7 +371,7 @@ export const FinanceManager: React.FC = () => {
             </div>
           </div>
           <div className="mt-3">
-            <span className="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight">
+            <span className="text-2xl sm:text-3xl font-extrabold text-text-primary tracking-tight tabular-nums">
               UGX {cashRevenue.toLocaleString()}
             </span>
             <p className="text-[11px] text-text-tertiary mt-0.5">
@@ -325,7 +383,7 @@ export const FinanceManager: React.FC = () => {
 
       {/* PLAYER REFUND REQUESTS QUEUE */}
       {refundRequests.length > 0 && (
-        <div className="bg-surface-card border border-border-subtle rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
+        <div className="bg-surface-card border border-border-subtle rounded-2xl p-4 sm:p-6 card-elevated space-y-4">
           <div className="flex items-center justify-between gap-3 pb-3 border-b border-border-subtle">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-500 border border-amber-500/30 flex items-center justify-center shrink-0">
@@ -440,7 +498,7 @@ export const FinanceManager: React.FC = () => {
       )}
 
       {/* REVENUE TRANSACTIONS LEDGER */}
-      <div className="bg-surface-card border border-border-subtle rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
+      <div className="bg-surface-card border border-border-subtle rounded-2xl p-4 sm:p-6 card-elevated space-y-4">
         {/* Ledger Header & Search */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border-subtle">
           <div>
@@ -467,26 +525,38 @@ export const FinanceManager: React.FC = () => {
         </div>
 
         {/* Filter Chips */}
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="inline-flex items-center gap-1 p-1 rounded-xl tab-track-premium flex-wrap max-w-full">
           {[
             { id: "ALL", label: "All Direct Payments" },
             { id: "MTN", label: "MTN MoMo" },
             { id: "AIRTEL", label: "Airtel Money" },
             { id: "CASH", label: "Cash at Pitch" },
             { id: "PENDING", label: `Pending Verification (${pendingCount})` },
-          ].map((f) => (
-            <button
-              key={f.id}
-              onClick={() => setFilterMethod(f.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                filterMethod === f.id
-                  ? "bg-primary-lime text-black font-extrabold shadow-xs"
-                  : "bg-surface-raised hover:bg-border-subtle text-text-secondary hover:text-text-primary border border-border-subtle"
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
+          ].map((f) => {
+            const isSelected = filterMethod === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setFilterMethod(f.id)}
+                className={`relative px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  isSelected
+                    ? "text-black font-extrabold"
+                    : "text-text-secondary hover:text-text-primary"
+                }`}
+              >
+                {isSelected && (
+                  <motion.span
+                    layoutId="owner-finance-filter"
+                    transition={TAB_SPRING}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-lg bg-primary-lime tab-active-lime-shadow pointer-events-none"
+                  />
+                )}
+                <span className="relative z-10">{f.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Transaction Rows */}
@@ -539,7 +609,7 @@ export const FinanceManager: React.FC = () => {
                 </div>
 
                 <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center border-t sm:border-t-0 pt-2 sm:pt-0 border-border-subtle/50 shrink-0 gap-1.5">
-                  <span className="text-sm sm:text-base font-black text-text-primary">
+                  <span className="text-sm sm:text-base font-black text-text-primary tabular-nums">
                     +UGX {(txn.amount || 0).toLocaleString()}
                   </span>
                   <div className="flex items-center gap-2 flex-wrap justify-end">
@@ -547,7 +617,7 @@ export const FinanceManager: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setPreviewProofUrl(txn.paymentProofUrl)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-surface-card hover:bg-border-subtle border border-border-subtle text-[10px] font-bold text-text-primary cursor-pointer transition-colors"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-card hover:bg-border-subtle border border-border-subtle text-[11px] font-bold text-text-primary cursor-pointer transition-colors"
                       >
                         <ImageIcon size={11} className="text-primary-lime" />
                         <span>Screenshot</span>
@@ -555,11 +625,12 @@ export const FinanceManager: React.FC = () => {
                     )}
                     {txn.status === "PAYMENT_SUBMITTED" ? (
                       <button
-                        onClick={() => navigate("/owner?tab=Bookings")}
-                        className="inline-flex items-center gap-1 text-[10px] font-bold text-primary-lime hover:underline cursor-pointer"
+                        type="button"
+                        onClick={() => navigate("/owner?tab=Today")}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-primary-lime hover:underline cursor-pointer"
                       >
-                        <span>Verify Booking</span>
-                        <ExternalLink size={10} />
+                        <span>Verify on Desk</span>
+                        <ExternalLink size={11} />
                       </button>
                     ) : (
                       <span className="text-[10px] text-text-tertiary">Direct Settlement</span>
@@ -691,6 +762,7 @@ export const FinanceManager: React.FC = () => {
               <img
                 src={previewProofUrl}
                 alt="Payment proof screenshot"
+                referrerPolicy="no-referrer"
                 className="max-h-[70vh] w-auto object-contain"
               />
             </div>

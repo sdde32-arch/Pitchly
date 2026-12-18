@@ -20,6 +20,7 @@ import { SmartDashboardSkeleton } from "../ui/Skeleton";
 import { SITE_URL } from "../../utils/contact";
 import { MatchPassQr } from "../ui/MatchPassQr";
 import { getBookingRefCode } from "../../utils/matchPass";
+import { MODAL_SPRING } from "../../utils/motion";
 
 interface SmartDashboardProps {
   upcomingBooking?: Booking | null;
@@ -93,7 +94,7 @@ export const SmartDashboard: React.FC<SmartDashboardProps> = ({
   if (!upcomingBooking) {
     return (
       <div id="home-smart-dashboard" className="scroll-mt-24">
-        <div className="bg-surface-card rounded-2xl border border-border-subtle px-4 py-3 shadow-xs flex items-center justify-between gap-3">
+        <div className="bg-surface-card rounded-2xl border border-border-subtle px-4 py-3 card-elevated flex items-center justify-between gap-3">
           <div className="min-w-0 space-y-0.5">
             <p className="font-display text-[13px] font-bold tracking-tight text-text-primary truncate">
               No upcoming match pass
@@ -106,7 +107,7 @@ export const SmartDashboard: React.FC<SmartDashboardProps> = ({
             <button
               type="button"
               onClick={onExplorePitches}
-              className="h-8 px-3 rounded-lg bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="h-8 px-3 rounded-lg bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-xs font-bold btn-premium-cta cursor-pointer whitespace-nowrap shrink-0"
             >
               Find pitch
             </button>
@@ -134,7 +135,7 @@ export const SmartDashboard: React.FC<SmartDashboardProps> = ({
 
   return (
     <div id="home-smart-dashboard" className="scroll-mt-24">
-      <div className="bg-surface-card rounded-2xl border border-border-subtle hover:border-border-prominent shadow-xs overflow-hidden transition-colors">
+      <div className="bg-surface-card rounded-2xl border border-border-subtle hover:border-border-prominent card-elevated overflow-hidden transition-colors">
         {/* Aligned Compact Header */}
         <div className="px-4 py-2.5 flex items-center justify-between gap-2 border-b border-border-subtle">
           <h3 className="font-display text-[13px] font-bold tracking-tight text-text-primary truncate">
@@ -195,7 +196,7 @@ export const SmartDashboard: React.FC<SmartDashboardProps> = ({
             <button
               type="button"
               onClick={() => setShowMatchPassModal(true)}
-              className="flex-1 h-8 px-3 rounded-lg bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="flex-1 h-8 px-3 rounded-lg bg-primary-lime hover:bg-primary-lime-hover text-accent-text text-xs font-bold btn-premium-cta flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <QrCode size={13} />
               <span>Digital Pass</span>
@@ -216,11 +217,20 @@ export const SmartDashboard: React.FC<SmartDashboardProps> = ({
       {/* DIGITAL MATCH PASS MODAL */}
       <AnimatePresence>
         {showMatchPassModal && (
-          <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onClick={() => setShowMatchPassModal(false)}
+            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+          >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
+              initial={{ opacity: 0, scale: 0.94, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={MODAL_SPRING}
+              onClick={(e) => e.stopPropagation()}
               className="bg-surface-card border border-border-subtle rounded-2xl max-w-sm w-full p-5 space-y-4 text-text-primary relative shadow-2xl"
             >
               <div className="flex items-center justify-between border-b border-border-subtle pb-3">
@@ -279,7 +289,7 @@ export const SmartDashboard: React.FC<SmartDashboardProps> = ({
                 Close Pass
               </button>
             </motion.div>
-          </div>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>

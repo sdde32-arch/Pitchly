@@ -23,7 +23,8 @@ import { Layout } from "../components/Layout";
 import { Loader2 } from "lucide-react";
 import { MatchWeatherWidget } from "../components/weather/MatchWeatherWidget";
 import { formatBookingDate } from "../lib/dateUtils";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
+import { TAB_SPRING } from "../utils/motion";
 import { BookingProgressIndicator, BookingStep } from "../components/booking/BookingProgressIndicator";
 
 const stepVariants = {
@@ -1000,7 +1001,7 @@ export const BookPitch: React.FC = () => {
                   <div
                     role="tablist"
                     aria-label="Filter time slots by part of day"
-                    className="flex items-center gap-1 p-1 bg-surface-raised rounded-xl border border-border-subtle overflow-x-auto no-scrollbar"
+                    className="flex items-center gap-1 p-1 rounded-xl tab-track-premium overflow-x-auto no-scrollbar"
                   >
                     {(
                       [
@@ -1021,14 +1022,24 @@ export const BookPitch: React.FC = () => {
                             role="tab"
                             aria-selected={active}
                             onClick={() => setSelectedPeriod(period.id)}
-                            className={`flex-1 min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-lime ${
+                            className={`relative flex-1 min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-lime ${
                               active
-                                ? "bg-surface-card text-text-primary shadow-xs border border-border-subtle"
+                                ? "text-text-primary font-bold"
                                 : "text-text-secondary hover:text-text-primary"
                             }`}
                           >
-                            {period.label}
-                            <span className="ml-1 text-[11px] opacity-70">{count}</span>
+                            {active && (
+                              <motion.span
+                                layoutId="bookpitch-period-pill"
+                                transition={TAB_SPRING}
+                                aria-hidden="true"
+                                className="absolute inset-0 rounded-lg bg-surface-card tab-active-shadow pointer-events-none"
+                              />
+                            )}
+                            <span className="relative z-10">
+                              {period.label}
+                              <span className="ml-1 text-[11px] opacity-70">{count}</span>
+                            </span>
                           </button>
                         );
                       })}

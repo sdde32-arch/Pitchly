@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import { motion } from "motion/react";
+import { TAB_SPRING } from "../../utils/motion";
 import {
   Trophy,
   Clock,
@@ -686,27 +688,55 @@ export const TournamentManager: React.FC = () => {
       )}
 
       {/* 2. PRIMARY TAB CONTROLS */}
-      <div className="flex items-center gap-2 border-b border-border-subtle pb-3">
-        <button
-          onClick={() => setActiveTab("matches")}
-          className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
-            activeTab === "matches"
-              ? "bg-primary-lime text-black shadow-xs"
-              : "bg-surface-card text-text-secondary hover:text-text-primary border border-border-subtle hover:border-border-muted"
-          }`}
+      <div className="border-b border-border-subtle pb-3">
+        <div
+          role="tablist"
+          aria-label="Tournament management sections"
+          className="inline-flex items-center gap-1 p-1 rounded-2xl tab-track-premium"
         >
-          Matchboard &amp; Live Scores
-        </button>
-        <button
-          onClick={() => setActiveTab("teams")}
-          className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
-            activeTab === "teams"
-              ? "bg-primary-lime text-black shadow-xs"
-              : "bg-surface-card text-text-secondary hover:text-text-primary border border-border-subtle hover:border-border-muted"
-          }`}
-        >
-          Teams &amp; Squad Rosters
-        </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "matches"}
+            onClick={() => setActiveTab("matches")}
+            className={`relative px-4 py-2 rounded-xl text-xs font-black transition-colors cursor-pointer whitespace-nowrap ${
+              activeTab === "matches"
+                ? "text-black"
+                : "text-text-secondary hover:text-text-primary"
+            }`}
+          >
+            {activeTab === "matches" && (
+              <motion.span
+                layoutId="admin-tournament-tab"
+                transition={TAB_SPRING}
+                aria-hidden="true"
+                className="absolute inset-0 rounded-xl bg-primary-lime tab-active-lime-shadow pointer-events-none"
+              />
+            )}
+            <span className="relative z-10">Matchboard &amp; Live Scores</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "teams"}
+            onClick={() => setActiveTab("teams")}
+            className={`relative px-4 py-2 rounded-xl text-xs font-black transition-colors cursor-pointer whitespace-nowrap ${
+              activeTab === "teams"
+                ? "text-black"
+                : "text-text-secondary hover:text-text-primary"
+            }`}
+          >
+            {activeTab === "teams" && (
+              <motion.span
+                layoutId="admin-tournament-tab"
+                transition={TAB_SPRING}
+                aria-hidden="true"
+                className="absolute inset-0 rounded-xl bg-primary-lime tab-active-lime-shadow pointer-events-none"
+              />
+            )}
+            <span className="relative z-10">Teams &amp; Squad Rosters</span>
+          </button>
+        </div>
       </div>
 
       {/* 3. MAIN CONTENT AREA */}
